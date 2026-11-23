@@ -52,7 +52,7 @@ export type Report = {
   /** The itemized sections the plan has, in the order of the format's table. */
   readonly sections: readonly SectionCount[];
   readonly words: { readonly count: number; readonly budget: number };
-  /** The budgets this run checked against that aren't their defaults, in `--budget`'s name order. */
+  /** The budgets this run adjusted, each with who set it, the plan or `--budget`, in the format's order. */
   readonly adjustedBudgets: readonly AdjustedBudget[];
   /** Every item, in line order. */
   readonly items: readonly ReportItem[];

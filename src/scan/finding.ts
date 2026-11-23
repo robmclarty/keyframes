@@ -15,6 +15,7 @@ const SEVERITIES = {
   'broken-pointer': 'error',
   'broken-path': 'error',
   'bad-reference': 'error',
+  'bad-budget': 'error',
   'file-too-large': 'error',
   'no-intent': 'warning',
   'not-an-item': 'warning',

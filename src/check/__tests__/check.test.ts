@@ -26,6 +26,16 @@ const decision = (index: number, superseded: boolean): string[] => [
   ...(superseded ? ['  - superseded-by: D1'] : []),
 ];
 
+/** A Decision that declares `budget`, with its reason. */
+const declares = (id: string, budget: string): string[] => [
+  `- **${id} (${id.toLowerCase()})**: Room to grow.`,
+  '  - because: a split is not worth it yet.',
+  `  - budget: ${budget}`,
+];
+
+/** Each finding's message, in report order. */
+const messages = (found: Report): string[] => found.findings.map(({ message }) => message);
+
 describe('findPlan', () => {
   test('finds keyframes.md, and reads it as UTF-8 with its BOM', () => {
     expect(findPlan(memoryRepo({ 'keyframes.md': '﻿## Intent\n', 'README.md': '' }))).toEqual({
@@ -354,21 +364,130 @@ describe('budgets', () => {
 });
 
 describe('adjusted budgets', () => {
-  test('a raised budget lets a plan grow to it, and still warns past it', () => {
-    const map = (count: number) => [
-      ...INTENT,
-      '## Map',
-      ...Array.from({ length: count }, (_, index) => `- **M${String(index + 1)} (m${String(index)})**: A part.`),
-    ];
-    const at = (count: number) =>
-      check({ name: 'keyframes.md', text: md(...map(count)) }, memoryRepo({}), { ...BUDGETS, map: 8 });
-    expect(at(8).findings).toEqual([]);
-    expect(at(9).findings.map(({ message }) => message)).toEqual(['the plan has 9 parts; the budget is 8']);
+  /** A plan with `count` Map parts, then the lines of its Decisions. */
+  const plan = (count: number, ...decisions: string[]): string[] => [
+    ...INTENT,
+    '## Map',
+    ...Array.from({ length: count }, (_, index) => `- **M${String(index + 1)} (m${String(index)})**: A part.`),
+    '## Decisions',
+    ...decisions,
+  ];
+  /** The report on `lines`, with `flag` as --budget set it. */
+  const run = (lines: readonly string[], flag: Parameters<typeof check>[2] = {}): Report =>
+    check({ name: 'keyframes.md', text: md(...lines) }, memoryRepo({}), flag);
+
+  test('a flag raises a budget for the run, and a breach says the flag set it', () => {
+    expect(run(plan(8), { map: 8 }).findings).toEqual([]);
+    expect(messages(run(plan(9), { map: 8 }))).toEqual(['the plan has 9 parts; the budget is 8, set by --budget']);
+    expect(run(plan(8), { map: 8 }).adjustedBudgets).toEqual([{ name: 'map', budget: 8, default: 7, source: 'flag' }]);
+    expect(run(plan(7), { ...BUDGETS }).adjustedBudgets).toEqual([]);
+  });
+
+  test('a Decision raises a budget for every run, and a breach names the Decision', () => {
+    expect(run(plan(8, ...declares('D1', 'map 8'))).findings).toEqual([]);
+    expect(run(plan(8, ...declares('D1', 'map 8'))).adjustedBudgets).toEqual([
+      { name: 'map', budget: 8, default: 7, source: 'plan', decision: 'D1' },
+    ]);
+    expect(run(plan(9, ...declares('D1', 'map 8'))).findings).toEqual([
+      { line: 3, severity: 'warning', code: 'over-budget', message: 'the plan has 9 parts; the budget is 8, set by D1' },
+    ]);
+  });
+
+  test('one line declares several budgets, and each is in force', () => {
+    const found = run(plan(1, ...declares('D1', 'words 12, item 1')));
+    expect(found.words.budget).toBe(12);
+    expect(found.adjustedBudgets.map((each) => [each.name, each.budget, each.decision])).toEqual([
+      ['words', 12, 'D1'],
+      ['item', 1, 'D1'],
+    ]);
+    expect(messages(found)).toEqual([
+      `the plan has ${String(found.words.count)} words outside code and comments; the budget is 12, set by D1`,
+      "M1's text has 2 words; the budget is 1, set by D1",
+      "D1's text has 3 words; the budget is 1, set by D1",
+    ]);
+  });
+
+  test('the flag wins over the plan, and the report keeps what the plan declares', () => {
+    const lines = plan(9, ...declares('D1', 'map 8'));
+    expect(run(lines, { map: 9 }).findings).toEqual([]);
+    expect(run(lines, { map: 9 }).adjustedBudgets).toEqual([
+      { name: 'map', budget: 9, default: 7, source: 'flag', overrides: { budget: 8, decision: 'D1' } },
+    ]);
+    // Back on the default, it's still listed: the run didn't check against what the plan says.
+    expect(run(lines, { map: 7 }).adjustedBudgets).toEqual([
+      { name: 'map', budget: 7, default: 7, source: 'flag', overrides: { budget: 8, decision: 'D1' } },
+    ]);
+    expect(messages(run(lines, { map: 7 }))).toEqual(['the plan has 9 parts; the budget is 7, set by --budget']);
+    // A flag that asks for what the plan declares changes nothing, so the plan is still the source.
+    expect(run(lines, { map: 8 }).adjustedBudgets).toEqual([
+      { name: 'map', budget: 8, default: 7, source: 'plan', decision: 'D1' },
+    ]);
+  });
+
+  test('a superseded Decision declares nothing, and a declared default adjusts nothing', () => {
+    const superseded = plan(
+      8,
+      ...declares('D1', 'map 8'),
+      '  - superseded-by: D2',
+      '- **D2 (d2)**: Seven after all.',
+      '  - because: the split happened.',
+    );
+    expect(run(superseded).adjustedBudgets).toEqual([]);
+    expect(messages(run(superseded))).toEqual(['the plan has 8 parts; the budget is 7']);
+    const same = run(plan(7, ...declares('D1', 'map 7')));
+    expect({ adjusted: same.adjustedBudgets, findings: same.findings }).toEqual({ adjusted: [], findings: [] });
+  });
+
+  test('a flag-form pair reads the same, with a note', () => {
+    const found = run(plan(8, ...declares('D1', 'map:8')));
+    expect(found.adjustedBudgets).toMatchObject([{ name: 'map', budget: 8, source: 'plan' }]);
+    expect(found.findings).toEqual([
+      { line: 15, severity: 'note', code: 'alternate-form', message: '"map:8" reads fine; the usual form is "map 8"' },
+    ]);
+  });
+
+  test.each([
+    [
+      'parts 8',
+      `"parts" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8`,
+    ],
+    ['8', `"8" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8`],
+    ['map 0', '"map 0" needs a whole number above zero, as in - budget: map 7'],
+    ['map 8.5', '"map 8.5" needs a whole number above zero, as in - budget: map 7'],
+    ['map -1', '"map -1" needs a whole number above zero, as in - budget: map 7'],
+    ['words', '"words" needs a whole number above zero, as in - budget: words 2000'],
+    ['', `D1's "budget:" is empty; the usual form is - budget: map 8`],
+    ['map 8, map 9', 'D1 sets map twice; keep one "map <count>"'],
+  ])('budget: %s is bad-budget, an error, and sets nothing it cannot read', (budget, message) => {
+    const found = run(plan(1, ...declares('D1', budget)));
+    expect(found.findings).toEqual([{ line: 8, severity: 'error', code: 'bad-budget', message }]);
+    expect(found.adjustedBudgets.filter(({ budget: count }) => count !== 8)).toEqual([]);
+    expect(exitCode(found, false)).toBe(1);
+  });
+
+  test('a budget two Decisions set is bad-budget on the second, and the first stands', () => {
+    const found = run(plan(8, ...declares('D1', 'map 8'), ...declares('D2', 'map 9, item 80')));
+    expect(found.findings).toEqual([
+      {
+        line: 18,
+        severity: 'error',
+        code: 'bad-budget',
+        message: 'D2 sets map, which D1 already sets on line 15; keep one, or mark D1 superseded-by: D2',
+      },
+    ]);
+    expect(found.adjustedBudgets.map((each) => [each.name, each.budget, each.decision])).toEqual([
+      ['item', 80, 'D2'],
+      ['map', 8, 'D1'],
+    ]);
+  });
+
+  test('a declaration without a reason is missing-because, as on any Decision', () => {
+    expect(codes(plan(1, '- **D1 (d1)**: Room to grow.', '  - budget: map 8'))).toEqual([[6, 'missing-because']]);
   });
 
   test('readBudgets sets the pairs it names over the base, and says what is wrong with a bad one', () => {
-    expect(readBudgets('map:8, words:2500')).toEqual({ budgets: { ...BUDGETS, map: 8, words: 2500 } });
-    expect(readBudgets('item:80', { ...BUDGETS, map: 8 })).toEqual({ budgets: { ...BUDGETS, map: 8, item: 80 } });
+    expect(readBudgets('map:8, words:2500')).toEqual({ budgets: { map: 8, words: 2500 } });
+    expect(readBudgets('item:80', { map: 8 })).toEqual({ budgets: { map: 8, item: 80 } });
     expect(readBudgets('maps:8')).toMatchObject({ problem: expect.stringContaining('"maps" isn\'t a budget') as string });
     expect(readBudgets('map:8.5')).toMatchObject({ problem: expect.stringContaining('whole number above zero') as string });
     expect(readBudgets('map:8:9')).toMatchObject({ problem: expect.stringContaining('whole number above zero') as string });
@@ -395,8 +514,7 @@ describe('findings', () => {
       [3, 'alternate-form'],
       [5, 'alternate-form'],
     ]);
-    const messages = report(['## Intent', 'x', '- [C9 (x)] and [C8 (y)]']).findings.map(({ message }) => message);
-    expect(messages).toEqual([
+    expect(messages(report(['## Intent', 'x', '- [C9 (x)] and [C8 (y)]']))).toEqual([
       '[C8 (y)] cites C8, but no item has that ID',
       '[C9 (x)] cites C9, but no item has that ID',
     ]);

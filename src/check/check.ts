@@ -2,7 +2,7 @@ import { referenceId, resolveCitations } from '../cite/index.js';
 import { readItems, type Item } from '../items/index.js';
 import { resolvePointers, type Repo } from '../repo/index.js';
 import { finding, scan, type Finding } from '../scan/index.js';
-import { adjustedBudgets, BUDGETS, countWords, overBudget, type Budgets } from './budgets.js';
+import { countWords, overBudget, resolveBudgets, type BudgetOverrides } from './budgets.js';
 import { countSections } from './counts.js';
 import { PLAN, type Plan } from './plan.js';
 import type { Entry, Report, ReportItem } from './report.js';
@@ -59,10 +59,10 @@ const reportItem = ({ item, links }: Entry): ReportItem => ({
 /**
  * Checks a plan against itself and a read-only repo, and returns the report: the plan's counts, its
  * items, and every finding, in report order. It's a pure function of the plan and the tree: no
- * clock, no writes, and the repo is only read. `budgets` are `BUDGETS` unless the caller adjusts
- * them, as `--budget` does.
+ * clock, no writes, and the repo is only read. The budgets are the defaults, then what the plan's
+ * Decisions declare, then `flagBudgets`, what `--budget` asks for on one run.
  */
-export const check = (plan: Plan, repo: Repo, budgets: Budgets = BUDGETS): Report => {
+export const check = (plan: Plan, repo: Repo, flagBudgets: BudgetOverrides = {}): Report => {
   const scanned = scan(plan.text);
   const read = readItems(scanned.lines);
   const linked = resolvePointers(read.items, repo);
@@ -71,13 +71,15 @@ export const check = (plan: Plan, repo: Repo, budgets: Budgets = BUDGETS): Repor
     return links === undefined ? [] : [{ item, links }];
   });
   const words = countWords(scanned.lines);
+  const resolved = resolveBudgets(read.items, flagBudgets);
   const findings = order([
     ...nameNote(plan.name),
     ...scanned.findings,
     ...read.findings,
     ...resolveCitations(scanned.lines, read.items),
     ...linked.findings,
-    ...overBudget(scanned.lines, read.items, words, budgets),
+    ...resolved.findings,
+    ...overBudget(scanned.lines, read.items, words, resolved),
   ]);
   const count = (severity: Finding['severity']): number =>
     findings.filter((each) => each.severity === severity).length;
@@ -88,8 +90,8 @@ export const check = (plan: Plan, repo: Repo, budgets: Budgets = BUDGETS): Repor
       scanned.sections.map((section) => section.name),
       entries,
     ),
-    words: { count: words, budget: budgets.words },
-    adjustedBudgets: adjustedBudgets(budgets),
+    words: { count: words, budget: resolved.budgets.words },
+    adjustedBudgets: resolved.adjusted,
     items: entries.map(reportItem),
     findings,
     errors: count('error'),

@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import { BUDGETS, check, exitCode, findPlan, readBudgets, type Budgets, type Report } from './check/index.js';
+import { check, exitCode, findPlan, readBudgets, type BudgetOverrides, type Report } from './check/index.js';
 import { selectContext } from './context/index.js';
 import { init, SNIPPET } from './init/index.js';
 import { KEYFRAMES } from './name.js';
@@ -27,8 +27,8 @@ type Request =
       /** The directory `init` and `check` take, or the paths `context` takes, as written. */
       readonly args: readonly string[];
       readonly flags: ReadonlySet<string>;
-      /** The budgets `check` runs with: the defaults, with each --budget flag applied in order. */
-      readonly budgets: Budgets;
+      /** The budgets the --budget flags set, each flag applied in order, over the plan's and the defaults. */
+      readonly budgets: BudgetOverrides;
     };
 
 // The flags each command takes. Help and version are separate: they work anywhere.
@@ -58,10 +58,11 @@ const USAGE = `Usage:
 const HELP = `keyframes starts and checks keyframes.md, the file where a project's intent is written down.
 
 ${USAGE}
-dir is the repo root. It defaults to the working directory. --budget adjusts a budget for one run,
-as in --budget=map:8,words:2500; the budgets are words, item, principles, map, constraints,
-scenarios, decisions, taste, questions and ideas. context always takes the working
-directory as the root, and its paths are relative to it.
+dir is the repo root. It defaults to the working directory. A plan adjusts a budget with a line
+on a Decision, as in "- budget: map 8", and check and context both read it. --budget adjusts one
+for a single run, over the plan's, as in --budget=map:8,words:2500; the budgets are words, item,
+principles, map, constraints, scenarios, decisions, taste, questions and ideas. context always
+takes the working directory as the root, and its paths are relative to it.
 
 Exit codes:
   0  no errors; context exits 0 whatever the plan's findings
@@ -76,12 +77,14 @@ const isCommand = (name: string): name is Command => Object.hasOwn(FLAGS, name);
 const usage = (problem: string): Request => ({ kind: 'usage', problem });
 
 /**
- * The budgets the --budget flags set, applied in command-line order over the defaults so a later
- * flag wins, or what's wrong with one. It takes the flags as written, since a set would drop a
+ * The budgets the --budget flags set, applied in command-line order so a later flag wins, or
+ * what's wrong with one. It takes the flags as written, since a set would drop a
  * repeated flag and lose its place.
  */
-const flagBudgets = (flags: readonly string[]): { readonly budgets: Budgets } | { readonly problem: string } => {
-  let budgets: Budgets = BUDGETS;
+const flagBudgets = (
+  flags: readonly string[],
+): { readonly budgets: BudgetOverrides } | { readonly problem: string } => {
+  let budgets: BudgetOverrides = {};
   for (const flag of flags.filter((each) => flagName(each) === '--budget')) {
     const read = readBudgets(flag.slice('--budget='.length), budgets);
     if ('problem' in read) {
@@ -169,10 +172,10 @@ const rootOf = (dir: string | undefined): { readonly root: string } | { readonly
 };
 
 /**
- * Checks the plan in `root` against `budgets`, writes the report to stdout, and returns the exit
+ * Checks the plan in `root`, with `budgets` set over its own for this run, writes the report to stdout, and returns the exit
  * code it earns. A plan that can't be found or read is a read problem: it goes to stderr and exits 2.
  */
-const runCheck = (root: string, flags: ReadonlySet<string>, budgets: Budgets, io: Io): number => {
+const runCheck = (root: string, flags: ReadonlySet<string>, budgets: BudgetOverrides, io: Io): number => {
   const repo = diskRepo(root);
   const found = findPlan(repo);
   if ('problem' in found) {
