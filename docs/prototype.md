@@ -147,6 +147,7 @@ In every known section except Intent, an item is a top-level list item, with its
 | `paths` | M | Repo paths, comma-separated; directories end in `/` |
 | `superseded-by` | D | The ID of the decision that replaces this one |
 | `resolved-by` | Q, I | The ID of the decision that settled this question or idea |
+| `budget` | D | Budgets this plan adjusts, each a name and a count, comma-separated: `map 8` |
 
 Paragraphs between items are welcome, and so are bullets nested under an item. Other top-level
 bullets in an itemized section are read like this:
@@ -230,6 +231,7 @@ a path matches with exact case, and the plan's own name in another case is a var
 | Sub-line | `- because: …`, two to five spaces in | A `*` or `+` bullet, at any indent under the item. A bold key, with the colon inside the bold or after it. A space or underscore for the key's hyphen: `held by:`. `path:` for `paths:`. Other spacing |
 | Citation | `[C3 (one-writer)]` | Other spacing: `[C3(one-writer)]`. A bare `[C3]` while C3 exists, though it can't notice a rename |
 | Reference | `superseded-by: D9` | Brackets, a slug, or both: `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. A slug must be the decision's own |
+| Budget | `budget: map 8` | `budgets:` for `budget:`. The flag's `:` or an `=` between the name and the count: `map:8`, `map=8` |
 | Path | `src/api/` | `.` segments and doubled slashes: `./src//api/` |
 
 This is every variant `check` reads. An ID and a slug read the same way wherever they're written:
@@ -249,7 +251,7 @@ The list is a starting point, and use will show which variants people actually w
 
 ### Budgets
 
-These are starting values, for use to tune. Every breach is a warning.
+These are defaults, and a plan may adjust them. Every breach is a warning.
 
 | What | Budget |
 | --- | --- |
@@ -263,6 +265,26 @@ These are starting values, for use to tune. Every breach is a warning.
 A word is a run of non-whitespace characters, markup included, so `- **C3 (one-writer)**:` is
 three. The whole file's breach is reported on line 1, an item's on its line, and a section's on its
 heading. A section counts its items by their letter, wherever they sit.
+
+A plan adjusts a budget with a `budget:` sub-line on a Decision, as `D12 (budgets-in-plan)` in
+[`keyframes.md`](../keyframes.md) says: `- budget: map 8`, or several joined by commas. The names
+are `words`, `item`, `principles`, `map`, `constraints`, `scenarios`, `decisions`, `taste`,
+`questions` and `ideas`, and a count is a whole number above zero.
+
+- **Precedence.** The defaults apply first, then the plan's Decisions, then `check --budget` for
+  one run. `check` and `context` both read the plan's, so every runner gets the same answer.
+- **Only a Decision in force declares one.** A superseded Decision's `budget:` is ignored, without
+  a finding. On any other item the key is `key-not-allowed`.
+- **The first to set a budget stands.** A second pair for the same budget, on the same Decision or
+  a later one, is `bad-budget`. So is a name that isn't a budget, a count that isn't a whole number
+  above zero, and an empty `budget:`. A budget `check` can't read keeps its default.
+- **Nothing is special-cased.** The Decision counts toward `decisions`, its text toward `item`,
+  and its words toward `words`. One declared at its default is read and adjusts nothing.
+- **Each plan declares its own.** A part's plan, checked alone, doesn't inherit the root's.
+- **The report names the source.** The text `budgets` row and JSON `adjusted_budgets` list each
+  budget that isn't its default, and each the flag moved off what the plan declares, with who set
+  it. An `over-budget` message against an adjusted budget ends `, set by D12` or
+  `, set by --budget`.
 
 ### What supports refinement
 
@@ -347,12 +369,13 @@ fails it only under `--strict`, and a note never does.
 | `broken-pointer` | error | A pointer's file or text isn't there, and it isn't `(new)` |
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
 | `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or a non-decision |
+| `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
 | `file-too-large` | error | A pointer's file is over 1 MiB |
 | `no-intent` | warning | There's no Intent section, or it's empty |
 | `not-an-item` | warning | A top-level bullet in an itemized section isn't an item, and doesn't start like one |
 | `item-outside-section` | warning | An item is outside the itemized sections, as in Intent or under an unknown heading |
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
-| `unknown-key` | warning | A sub-line key isn't one of the five |
+| `unknown-key` | warning | A sub-line key isn't one of the six |
 | `key-not-allowed` | warning | A known key on the wrong kind of item, such as `held-by` on a Principle |
 | `missing-because` | warning | A Decision without `because:` |
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |
@@ -448,6 +471,10 @@ knowing anything about the harness:
   `section`, `line` and `text`, plus the sub-lines it has: `because`, `paths`, `held_by`,
   `superseded_by` and `resolved_by`. Sub-line keys are written with underscores, so `held-by`
   becomes `held_by`.
+- `adjusted_budgets` lists each budget the run adjusted, in the order the format lists the
+  budgets. Each has its `name`, the `budget` in force, its `default`, and its `source`: `plan`,
+  with the `decision` that declares it, or `flag`, with what the flag `overrides` when the plan
+  declares another value: `{ "budget": 8, "decision": "D12" }`.
 - IDs, slugs and keys appear in their usual form, whatever variant the plan used. `findings` lists
   every note separately, each with its own line.
 - `text` is the item's prose without its ID or its sub-lines. Its lines are joined with `\n`, and
@@ -718,7 +745,8 @@ them ([`pilots.md`](pilots.md)). This section stays as the protocol they would h
   looks like, what it isn't)? *Lean:* no. The template suggests them, and Intent stays prose.
 - **Q4 (one-file):** *resolved 2026-10-27.* A large project grows by scope, as `D8
   (grow-by-scope)` in [`keyframes.md`](../keyframes.md) says: a plan that outgrows its budgets
-  splits, unless its maintainers adjust a budget with `check --budget` instead. The root plan keeps the core, which holds everywhere, and a part
+  splits, unless its maintainers adjust a budget instead, in the plan as `D12 (budgets-in-plan)`
+  says, or with `check --budget` for one run. The root plan keeps the core, which holds everywhere, and a part
   with reason to stand alone gets its own plan beside its code, which cites the root and adds to it
   without overriding it. A project's decision history stays in a log outside the plan, as `D9
   (log-apart)` says. Building it into `check` waits for a project that needs it. Until then, a

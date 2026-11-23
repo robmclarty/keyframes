@@ -395,9 +395,24 @@ You don't have to write it all at once. Good places to look:
 A plan that outgrows its budgets splits by scope, as this repo's own
 [`keyframes.md`](../keyframes.md) decides. The root plan keeps the core that holds everywhere. A
 part with reason to stand alone, such as a deep module, gets its own `keyframes.md` beside its
-code, which says why it stands alone and adds to the root without overriding it. The budgets are
-defaults, though: if a split isn't worth it yet, `check --budget` adjusts one instead, as in
-`--budget=map:8`, and the report names each budget it changed.
+code, which says why it stands alone and adds to the root without overriding it.
+
+The budgets are defaults, though. If a split isn't worth it yet, say so in the plan, with a
+Decision that adjusts the [budget](format.md#adjusting-a-budget):
+
+<!-- check: no-intent -->
+
+```markdown
+## Decisions
+
+- **D12 (eight-parts)**: The Map holds eight parts.
+  - because: sync earned a part of its own, and a split isn't worth it yet.
+  - budget: map 8
+```
+
+Everyone who runs `check` then gets the same answer, and the report names each budget the plan
+changed and the Decision that changed it. `check --budget=map:8` does the same for one run,
+without touching the plan.
 
 `keyframes check packages/sync` checks a part's plan alone. It treats that folder as the repo
 root, so the part's pointers and paths are relative to it. It can't cite the root plan yet: there,

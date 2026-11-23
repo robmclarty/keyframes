@@ -131,7 +131,7 @@ An item is a bullet at the start of a line, under its section:
 - **The text** follows the colon. Indented lines below it that aren't bullets carry it on. The
   item ends at the next line that starts at the left margin.
 - **Sub-lines** are bullets indented two spaces under the item, written `- key: value`. Indented
-  lines below one carry its value on. There are five keys, and each appears at most once on an
+  lines below one carry its value on. There are six keys, and each appears at most once on an
   item:
 
 | Key | Goes on | What it holds |
@@ -141,6 +141,7 @@ An item is a bullet at the start of a line, under its section:
 | `paths` | Map parts | Where the part lives ([The Map](#the-map)) |
 | `superseded-by` | Decisions | The ID of the decision that replaced this one, such as `D9` |
 | `resolved-by` | Questions and Ideas | The ID of the decision that settled it, such as `D9` |
+| `budget` | Decisions | A budget this plan adjusts, and its count: `map 8` ([Budgets](#budgets)) |
 
 Paragraphs between items are welcome, and so are other bullets nested under an item: they're part
 of its prose.
@@ -310,12 +311,45 @@ A plan nobody can read in ten minutes stops being read, so `check` warns when on
 | Active Decisions (not superseded) | 20 |
 
 A word is any run of characters between spaces, markup included, so `- **C3 (one-writer)**:` is
-three. A budget is a warning, and fails a run only under `--strict`. These are starting values,
-and they'll change as people use the format. Until they settle, `check --budget` adjusts any of
-them for one run, by name: `--budget=map:8,words:2500`. The names are `words`, `item`,
-`principles`, `map`, `constraints`, `scenarios`, `decisions`, `taste`, `questions` and `ideas`,
-and the report shows what it checked against: the `words` row gives the word budget in force, and
-a `budgets` row (`adjusted_budgets` in JSON) names each budget that isn't its default.
+three. A budget is a warning, and fails a run only under `--strict`.
+
+### Adjusting a budget
+
+The budgets are defaults. A plan that needs a little more room, and isn't ready to
+[split](getting-started.md#when-it-outgrows-one-file), says so in a Decision, with a `budget:`
+line that names the budget and its new count:
+
+<!-- check: no-intent -->
+
+```markdown
+## Decisions
+
+- **D12 (eight-parts)**: The Map holds eight parts.
+  - because: sync earned a part of its own, and a split isn't worth it yet.
+  - budget: map 8
+```
+
+The names are `words`, `item`, `principles`, `map`, `constraints`, `scenarios`, `decisions`,
+`taste`, `questions` and `ideas`, and a count is a whole number above zero. Commas join several:
+`- budget: map 8, words 2100`. The Decision is an item like any other, so it says why, it shows in
+the plan's diff, and its own words count. When it's `superseded-by:` another, its budget no longer
+applies. A line `check` can't read, or a budget two Decisions both set, is `bad-budget`.
+
+Because the budget is in the plan, everyone who runs `check` or `context` gets the same answer.
+`check --budget` still adjusts any budget for one run, by the same names:
+`--budget=map:8,words:2500`. The defaults apply first, then the plan, then the flag.
+
+The report shows what it checked against. The `words` row gives the word budget in force, and a
+`budgets` row names each adjusted budget with who set it, the Decision or the flag:
+
+```text
+budgets       map 8 (D12; default 7) · words 2500 (--budget; default 2000)
+```
+
+When the flag overrides the plan, the row says so: `map 9 (--budget, over D12's 8; default 7)`.
+In JSON, `adjusted_budgets` carries the same: each entry's `source` is `plan` or `flag`, with the
+`decision` that declares it, or what the flag `overrides`. An `over-budget` finding against an
+adjusted budget names who set it too.
 
 ## Other ways to write it
 
@@ -336,6 +370,7 @@ and `File:` all read fine. Paths are different: they match the repo's names with
 | Sub-line | `- because: …`, two to five spaces in | A `*` or `+` bullet, at any indent under the item. A bold key, with the colon inside the bold or after it. A space or underscore for the key's hyphen: `held by:`. `path:` for `paths:`. Other spacing |
 | Citation | `[C3 (one-writer)]` | Other spacing: `[C3(one-writer)]`. A bare `[C3]` while C3 exists, though it can't notice a rename |
 | Reference | `superseded-by: D9` | Brackets, a slug, or both: `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. A slug must be the decision's own |
+| Budget | `budget: map 8` | `budgets:` for `budget:`. The flag's `:` or an `=` between the name and the count: `map:8`, `map=8` |
 | Path | `src/api/` | `.` segments and doubled slashes: `./src//api/` |
 
 A line that could mean two things isn't a variant. `check` reports it with the usual form, and
@@ -459,12 +494,13 @@ An error fails a run. A warning fails it only under `--strict`. A note never doe
 | `broken-pointer` | error | A pointer's file or text isn't there, and it isn't `(new)` |
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
 | `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or one that isn't a decision |
+| `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
 | `file-too-large` | error | A pointer's file is over 1 MiB, so its text isn't searched |
 | `no-intent` | warning | There's no Intent section, or it's empty |
 | `not-an-item` | warning | A bullet in a section with items isn't an item, and doesn't start like one |
 | `item-outside-section` | warning | An item sits outside the sections with items, as in Intent or under a heading of your own |
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
-| `unknown-key` | warning | A sub-line's key isn't one of the five |
+| `unknown-key` | warning | A sub-line's key isn't one of the six |
 | `key-not-allowed` | warning | A key on the wrong kind of item, such as `held-by` on a Principle |
 | `missing-because` | warning | A Decision doesn't say why |
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |

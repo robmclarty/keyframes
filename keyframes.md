@@ -118,6 +118,12 @@ down, so that others, human or agent, can work from it and refine it.
   `check` does.
   - because: runciter's keyframes pack section is the use [D10 (close-without-pilots)] waits
     for, and without a verb every reader parses `check --json` and picks the sections itself.
+- **D12 (budgets-in-plan)**: A plan adjusts a budget with a `budget:` line on a Decision, as in
+  `- budget: map 8`. Defaults apply first, then the plan, then `--budget` for one run, and the
+  report says where each adjusted value came from.
+  - because: a flag lives with whoever runs the command, so runners disagree
+    [P3 (same-answer-everywhere)], and a loosened budget needs a reason and a person behind it in
+    the file [P1 (people-own-it)].
 
 ## Taste
 
