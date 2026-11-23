@@ -29,8 +29,8 @@
       "broken": 0
     },
     "decisions": {
-      "items": 3,
-      "active": 2,
+      "items": 4,
+      "active": 3,
       "superseded": 1
     },
     "taste": {
@@ -48,10 +48,18 @@
     }
   },
   "words": {
-    "count": 324,
+    "count": 356,
     "budget": 2000
   },
-  "adjusted_budgets": [],
+  "adjusted_budgets": [
+    {
+      "name": "ideas",
+      "budget": 12,
+      "default": 10,
+      "source": "plan",
+      "decision": "D4"
+    }
+  ],
   "items": [
     {
       "id": "P1",
@@ -199,24 +207,32 @@
       "because": "a second layer of keys is one more thing to lose."
     },
     {
+      "id": "D4",
+      "slug": "room-for-ideas",
+      "section": "decisions",
+      "line": 46,
+      "text": "Ideas may run to twelve before the plan splits.",
+      "because": "sharing features wait there until someone asks, and a split isn't worth it yet."
+    },
+    {
       "id": "T1",
       "slug": "quiet",
       "section": "taste",
-      "line": 49,
+      "line": 52,
       "text": "Messages are short, and never cheerful."
     },
     {
       "id": "Q1",
       "slug": "merging",
       "section": "questions",
-      "line": 53,
+      "line": 56,
       "text": "How should two edits to one line merge?"
     },
     {
       "id": "Q2",
       "slug": "encryption",
       "section": "questions",
-      "line": 54,
+      "line": 57,
       "text": "Should notes be encrypted at rest?",
       "resolved_by": "D3"
     },
@@ -224,7 +240,7 @@
       "id": "I1",
       "slug": "web-viewer",
       "section": "ideas",
-      "line": 59,
+      "line": 62,
       "text": "A read-only web view of one note, for sharing."
     }
   ],

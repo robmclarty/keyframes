@@ -57,6 +57,9 @@
 - **D2 (postgres)**: The server used Postgres.
   - because: it was what we knew.
   - superseded-by: C1
+- **D3 (more-room)**: The plan may hold more than the defaults allow.
+  - because: a split isn't worth it yet.
+  - budget: parts 8, principles=8
 
 ## Taste
 

@@ -155,3 +155,37 @@ describe('the JSON report', () => {
     ]);
   });
 });
+
+describe('adjusted budgets in a report', () => {
+  const lines = [
+    '## Intent',
+    'Why.',
+    '## Decisions',
+    '- **D1 (eight-parts)**: Eight parts.',
+    '  - because: a split is not worth it yet.',
+    '  - budget: map 8, ideas 12',
+  ];
+  /** The report on the plan above, with `flag` as --budget set it. */
+  const adjusted = (flag: Parameters<typeof check>[2] = {}): Report =>
+    check({ name: 'keyframes.md', text: lines.map((line) => `${line}\n`).join('') }, memoryRepo({}), flag);
+
+  test('the budgets row names who set each one: a Decision, the flag, or the flag over a Decision', () => {
+    expect(renderText(adjusted())).toContain('\nbudgets       map 8 (D1; default 7) · ideas 12 (D1; default 10)\n');
+    expect(renderText(adjusted({ words: 2500, map: 9 }))).toContain(
+      "\nbudgets       words 2500 (--budget; default 2000) · map 9 (--budget, over D1's 8; default 7) · ideas 12 (D1; default 10)\n",
+    );
+    expect(renderText(report(['## Intent', 'Why.']))).not.toContain('budgets');
+  });
+
+  test('the JSON carries each one with its source, and what the flag overrode', () => {
+    const json = JSON.parse(renderJson(adjusted({ words: 2500, map: 9 }))) as Record<string, unknown>;
+    expect(json['adjusted_budgets']).toEqual([
+      { name: 'words', budget: 2500, default: 2000, source: 'flag' },
+      { name: 'map', budget: 9, default: 7, source: 'flag', overrides: { budget: 8, decision: 'D1' } },
+      { name: 'ideas', budget: 12, default: 10, source: 'plan', decision: 'D1' },
+    ]);
+    expect(renderJson(adjusted())).toContain(
+      '{\n      "name": "map",\n      "budget": 8,\n      "default": 7,\n      "source": "plan",\n      "decision": "D1"\n    }',
+    );
+  });
+});

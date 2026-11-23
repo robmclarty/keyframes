@@ -122,6 +122,18 @@ const TREES: Readonly<Record<string, string | Uint8Array>> = {
     '',
   ].join('\n'),
   'ctx/src/api/a.ts': '',
+  'declares/keyframes.md': [
+    '## Intent',
+    'Why.',
+    '## Taste',
+    '- **T1 (calm)**: Calm.',
+    '- **T2 (short)**: Short.',
+    '## Decisions',
+    '- **D1 (one-taste)**: One taste item is plenty.',
+    '  - because: it keeps the example small.',
+    '  - budget: taste 1',
+    '',
+  ].join('\n'),
   'twice/keyframes.md': '## Intent\nWhy.\n## Taste\n- **T1 (a)**: Per [T8 (gone)] and [T9 (gone)].\n',
 };
 
@@ -187,16 +199,16 @@ describe('check --budget adjusts a budget for the run', () => {
     const lowered = cli('keyframes check upper --strict --budget=words:2');
     expect(lowered.code).toBe(1);
     expect(lowered.stdout).toContain('words         3 of 2\n');
-    expect(lowered.stdout).toContain('the plan has 3 words outside code and comments; the budget is 2');
+    expect(lowered.stdout).toContain('the plan has 3 words outside code and comments; the budget is 2, set by --budget');
     expect(cli('keyframes check upper --strict --budget=words:2 --budget=words:3,map:8').code).toBe(0);
   });
 
   test('the report names each adjusted budget with its default, and only those', () => {
     const { stdout } = cli('keyframes check upper --budget=map:8,words:2000,item:80');
-    expect(stdout).toContain('budgets       item 80 (default 60) · map 8 (default 7)\n');
+    expect(stdout).toContain('budgets       item 80 (--budget; default 60) · map 8 (--budget; default 7)\n');
     expect(cli('keyframes check upper').stdout).not.toContain('budgets');
     const json = JSON.parse(cli('keyframes check upper --json --budget=map:8').stdout) as Record<string, unknown>;
-    expect(json['adjusted_budgets']).toEqual([{ name: 'map', budget: 8, default: 7 }]);
+    expect(json['adjusted_budgets']).toEqual([{ name: 'map', budget: 8, default: 7, source: 'flag' }]);
   });
 
   test('a repeated flag still wins where it last appears', () => {
@@ -219,6 +231,31 @@ describe('check --budget adjusts a budget for the run', () => {
     const { code, stdout, stderr } = cli(line);
     expect({ code, stdout }).toEqual({ code: 2, stdout: '' });
     expect(stderr).toContain(`keyframes: --budget: ${problem}`);
+  });
+});
+
+describe('a plan declares its own budgets, and every command reads them', () => {
+  test('keyframes check uses the declared budget with no flag, and says which Decision set it', () => {
+    const { code, stdout } = cli('keyframes check declares --strict');
+    expect(code).toBe(1);
+    expect(stdout).toContain('budgets       taste 1 (D1; default 12)\n');
+    expect(stdout).toContain('the plan has 2 taste items; the budget is 1, set by D1');
+  });
+
+  test('--budget wins for one run, and the report keeps what the plan declares', () => {
+    const { code, stdout } = cli('keyframes check declares --strict --budget=taste:2');
+    expect(code).toBe(0);
+    expect(stdout).toContain("budgets       taste 2 (--budget, over D1's 1; default 12)\n");
+    const json = JSON.parse(cli('keyframes check declares --json').stdout) as Record<string, unknown>;
+    expect(json['adjusted_budgets']).toEqual([
+      { name: 'taste', budget: 1, default: 12, source: 'plan', decision: 'D1' },
+    ]);
+  });
+
+  test('keyframes context counts the same warning check does', () => {
+    const { code, stdout } = cliIn('declares', 'keyframes context --json');
+    expect(code).toBe(0);
+    expect(JSON.parse(stdout)).toMatchObject({ errors: 0, warnings: 1 });
   });
 });
 

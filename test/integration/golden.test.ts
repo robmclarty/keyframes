@@ -67,7 +67,7 @@ describe('golden reports', () => {
       findings: { line: number; severity: string; code: string }[];
     };
     const codes = new Set(findings.map(({ code }) => code));
-    expect(codes.size).toBe(24);
+    expect(codes.size).toBe(25);
     expect(codes.has('file-too-large')).toBe(false);
     expect(codes.has('unclosed-comment')).toBe(false);
     const notes = findings.findIndex(({ severity }) => severity === 'note');

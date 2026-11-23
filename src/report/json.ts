@@ -31,10 +31,13 @@ export const renderJson = (report: Report): string => {
       report.sections.map(({ name, items, breakdown }) => [name, { items, ...Object.fromEntries(breakdown) }]),
     ),
     words: { count: report.words.count, budget: report.words.budget },
-    adjusted_budgets: report.adjustedBudgets.map(({ name, budget, default: base }) => ({
+    adjusted_budgets: report.adjustedBudgets.map(({ name, budget, default: base, source, decision, overrides }) => ({
       name,
       budget,
       default: base,
+      source,
+      decision,
+      overrides: overrides === undefined ? undefined : { budget: overrides.budget, decision: overrides.decision },
     })),
     items: report.items.map(itemJson),
     findings: report.findings.map(({ line, severity, code, message }) => ({ line, severity, code, message })),

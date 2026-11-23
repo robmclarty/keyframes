@@ -171,21 +171,21 @@
     {
       "id": "T1",
       "section": "taste",
-      "line": 63,
+      "line": 66,
       "text": "Messages are short."
     },
     {
       "id": "T2",
       "slug": "stray",
       "section": "taste",
-      "line": 67,
+      "line": 70,
       "text": "An item under a free-prose heading."
     },
     {
       "id": "T3",
       "slug": "calm",
       "section": "taste",
-      "line": 71,
+      "line": 74,
       "text": "Never cheerful."
     }
   ],
@@ -240,6 +240,6 @@
       ]
     }
   ],
-  "errors": 11,
+  "errors": 12,
   "warnings": 13
 }

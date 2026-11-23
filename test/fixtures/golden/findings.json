@@ -29,8 +29,8 @@
       "broken": 0
     },
     "decisions": {
-      "items": 2,
-      "active": 1,
+      "items": 3,
+      "active": 2,
       "superseded": 1
     },
     "taste": {
@@ -38,10 +38,18 @@
     }
   },
   "words": {
-    "count": 386,
+    "count": 411,
     "budget": 2000
   },
-  "adjusted_budgets": [],
+  "adjusted_budgets": [
+    {
+      "name": "principles",
+      "budget": 8,
+      "default": 7,
+      "source": "plan",
+      "decision": "D3"
+    }
+  ],
   "items": [
     {
       "id": "P1",
@@ -265,23 +273,31 @@
       "superseded_by": "C1"
     },
     {
+      "id": "D3",
+      "slug": "more-room",
+      "section": "decisions",
+      "line": 60,
+      "text": "The plan may hold more than the defaults allow.",
+      "because": "a split isn't worth it yet."
+    },
+    {
       "id": "T1",
       "section": "taste",
-      "line": 63,
+      "line": 66,
       "text": "Messages are short."
     },
     {
       "id": "T2",
       "slug": "stray",
       "section": "taste",
-      "line": 67,
+      "line": 70,
       "text": "An item under a free-prose heading."
     },
     {
       "id": "T3",
       "slug": "calm",
       "section": "taste",
-      "line": 71,
+      "line": 74,
       "text": "Never cheerful."
     }
   ],
@@ -296,7 +312,7 @@
       "line": 7,
       "severity": "warning",
       "code": "over-budget",
-      "message": "the plan has 9 principles; the budget is 7"
+      "message": "the plan has 9 principles; the budget is 8, set by D3"
     },
     {
       "line": 13,
@@ -374,7 +390,7 @@
       "line": 48,
       "severity": "warning",
       "code": "unknown-key",
-      "message": "\"why:\" isn't a sub-line key; the keys are because, held-by, paths, superseded-by and resolved-by"
+      "message": "\"why:\" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget"
     },
     {
       "line": 52,
@@ -407,25 +423,31 @@
       "message": "\"superseded-by: C1\" names C1, which isn't a decision; the usual form is - superseded-by: D<n>"
     },
     {
-      "line": 63,
+      "line": 62,
+      "severity": "error",
+      "code": "bad-budget",
+      "message": "\"parts\" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8"
+    },
+    {
+      "line": 66,
       "severity": "warning",
       "code": "missing-slug",
       "message": "T1 has no slug, so citations to it can't notice a rename; add one: - **T1 (<slug>)**: …"
     },
     {
-      "line": 67,
+      "line": 70,
       "severity": "warning",
       "code": "item-outside-section",
       "message": "T2 is under \"## Notes\", which holds no items; move it under \"## Taste\""
     },
     {
-      "line": 69,
+      "line": 72,
       "severity": "error",
       "code": "duplicate-section",
-      "message": "\"## Taste\" repeats the section from line 61; merge them under one \"## Taste\""
+      "message": "\"## Taste\" repeats the section from line 64; merge them under one \"## Taste\""
     },
     {
-      "line": 73,
+      "line": 76,
       "severity": "warning",
       "code": "unclosed-fence",
       "message": "\"```text\" opens a fence that never closes, so the rest of the file reads as code; end it with a line of ```"
@@ -453,9 +475,15 @@
       "severity": "note",
       "code": "alternate-form",
       "message": "\"## Constraint\" reads fine; the usual form is \"## Constraints\""
+    },
+    {
+      "line": 62,
+      "severity": "note",
+      "code": "alternate-form",
+      "message": "\"principles=8\" reads fine; the usual form is \"principles 8\""
     }
   ],
-  "errors": 11,
+  "errors": 12,
   "warnings": 13,
-  "notes": 4
+  "notes": 5
 }

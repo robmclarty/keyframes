@@ -78,9 +78,17 @@ const summary = ({ errors, warnings, notes }: Report): string => {
   return parts.length === 0 ? 'no findings' : parts.join(' · ');
 };
 
+/** Who set an adjusted budget, as the budgets row names it: a Decision, or the flag and what it overrode. */
+const sourceOf = ({ source, decision, overrides }: Report['adjustedBudgets'][number]): string => {
+  if (source === 'plan') {
+    return decision ?? 'plan';
+  }
+  return overrides === undefined ? '--budget' : `--budget, over ${overrides.decision}'s ${String(overrides.budget)}`;
+};
+
 /**
- * The budgets row, naming each budget the run adjusted with its default, as in `map 8 (default 7)`,
- * or no row when every budget is its default.
+ * The budgets row, naming each budget the run adjusted with who set it and its default, as in
+ * `map 8 (D12; default 7)`, or no row when nothing adjusted one.
  */
 const budgetsRow = ({ adjustedBudgets }: Report): string[] =>
   adjustedBudgets.length === 0
@@ -89,7 +97,7 @@ const budgetsRow = ({ adjustedBudgets }: Report): string[] =>
         row(
           'budgets',
           adjustedBudgets
-            .map(({ name, budget, default: base }) => `${name} ${String(budget)} (default ${String(base)})`)
+            .map((each) => `${each.name} ${String(each.budget)} (${sourceOf(each)}; default ${String(each.default)})`)
             .join(' · '),
         ),
       ];

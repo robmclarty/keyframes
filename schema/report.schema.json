@@ -49,17 +49,34 @@
       }
     },
     "adjusted_budgets": {
-      "description": "The budgets this run checked against that aren't their defaults, as `--budget` set them, in the order the format lists the budgets. Empty when every budget is its default.",
+      "description": "The budgets this run adjusted, in the order the format lists the budgets: each one that isn't its default, and each `--budget` moved off what the plan declares. Empty when nothing adjusted one.",
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "budget", "default"],
+        "required": ["name", "budget", "default", "source"],
         "properties": {
           "name": {
             "enum": ["words", "item", "principles", "map", "constraints", "scenarios", "decisions", "taste", "questions", "ideas"]
           },
           "budget": { "$ref": "#/$defs/count" },
-          "default": { "$ref": "#/$defs/count" }
+          "default": { "$ref": "#/$defs/count" },
+          "source": {
+            "description": "Who set it: `plan` for a Decision's `budget:` line, `flag` for `--budget`.",
+            "enum": ["plan", "flag"]
+          },
+          "decision": {
+            "description": "The ID of the Decision that declares it, when the source is `plan`.",
+            "type": "string"
+          },
+          "overrides": {
+            "description": "What the plan declares, when `--budget` set something else.",
+            "type": "object",
+            "required": ["budget", "decision"],
+            "properties": {
+              "budget": { "$ref": "#/$defs/count" },
+              "decision": { "type": "string" }
+            }
+          }
         }
       }
     },
@@ -209,6 +226,7 @@
             "broken-pointer",
             "broken-path",
             "bad-reference",
+            "bad-budget",
             "file-too-large",
             "no-intent",
             "not-an-item",

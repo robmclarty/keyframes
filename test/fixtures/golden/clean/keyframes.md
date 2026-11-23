@@ -43,6 +43,9 @@ someone who writes on planes. Good looks like an edit that is never lost. It isn
   - because: one file is easy to back up and to reason about, per [P2 (boring-storage)].
 - **D3 (disk-encryption)**: Notes rely on the device's disk encryption.
   - because: a second layer of keys is one more thing to lose.
+- **D4 (room-for-ideas)**: Ideas may run to twelve before the plan splits.
+  - because: sharing features wait there until someone asks, and a split isn't worth it yet.
+  - budget: ideas 12
 
 ## Taste
 
