@@ -232,7 +232,7 @@ const inside = (draft: Draft, line: Line): void => {
       finding(
         'unknown-key',
         line.number,
-        `"${read.key}:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by and resolved-by`,
+        `"${read.key}:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget`,
       ),
     );
     draft.target = 'skip';

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { scan } from '../../scan/index.js';
-import { readItems } from '../index.js';
+import { readBudgetPairs, readItems } from '../index.js';
 
 /** A plan from its lines, each ending in a newline. */
 const md = (...lines: string[]): string => lines.map((line) => `${line}\n`).join('');
@@ -478,7 +478,7 @@ describe('sub-line findings', () => {
       ['Only one writer.', []],
     ]);
     expect(message(...lines)).toBe(
-      `"why:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by and resolved-by`,
+      `"why:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget`,
     );
   });
 
@@ -487,6 +487,7 @@ describe('sub-line findings', () => {
     ['paths', '## Constraints', '- **C1 (one-writer)**: One writer.', 'Map parts'],
     ['superseded-by', '## Questions', '- **Q1 (sharing)**: Share?', 'Decisions'],
     ['resolved-by', '## Taste', '- **T1 (calm)**: Calm.', 'Questions and Ideas'],
+    ['budget', '## Principles', '- **P1 (calm)**: Calm.', 'Decisions'],
   ])('key-not-allowed drops %s on an item it does not go on', (key, heading, item, place) => {
     const lines = [heading, item, `  - ${key}: D1`, '    more'];
     expect(read(...lines).items.map(({ subLines }) => subLines)).toEqual([[]]);
@@ -616,5 +617,47 @@ describe('variants', () => {
     ).toBe(
       'a sub-line indented outside two to five spaces reads fine; the usual form is two spaces in: "  - held-by: …"',
     );
+  });
+});
+
+describe('budget sub-lines', () => {
+  /** The pairs of the first item's `budget:` line. */
+  const pairs = (...value: string[]) => {
+    const [item] = read('## Decisions', '- **D1 (eight-parts)**: Eight parts.', '  - because: so.', ...value).items;
+    const sub = item?.subLines.find((each) => each.key === 'budget');
+    return sub === undefined ? undefined : readBudgetPairs(sub);
+  };
+
+  test('a Decision takes budget, and budgets reads as it with a note', () => {
+    const lines = ['## Decisions', '- **D1 (eight-parts)**: Eight parts.', '  - because: so.'];
+    expect(codes(...lines, '  - budget: map 8')).toEqual([]);
+    expect(message(...lines, '  - budgets: map 8')).toBe('"budgets:" reads fine; the usual form is "budget:"');
+  });
+
+  test('the usual pair is a name, a space and a count, and commas join several', () => {
+    expect(pairs('  - budget: map 8, Words  2100')).toEqual([
+      { line: 4, written: 'map 8', name: 'map', count: '8', usual: true },
+      { line: 4, written: 'Words  2100', name: 'words', count: '2100', usual: true },
+    ]);
+  });
+
+  test.each(['map:8', 'map: 8', 'map=8', 'map = 8'])('%s reads as map 8, as a variant', (written) => {
+    expect(pairs(`  - budget: ${written}`)).toEqual([{ line: 4, written, name: 'map', count: '8', usual: false }]);
+  });
+
+  test('a pair sits on the line it is written on, and an empty piece is no pair', () => {
+    expect(pairs('  - budget: map 8,', '    item 80')?.map(({ line, name }) => [line, name])).toEqual([
+      [4, 'map'],
+      [5, 'item'],
+    ]);
+    expect(pairs('  - budget:')).toEqual([]);
+  });
+
+  test('a pair that is not a name and a count is still read, for whoever checks it', () => {
+    expect(pairs('  - budget: map, 8, map eight')).toEqual([
+      { line: 4, written: 'map', name: 'map', count: '', usual: true },
+      { line: 4, written: '8', name: '', count: '8', usual: true },
+      { line: 4, written: 'map eight', name: 'map', count: 'eight', usual: true },
+    ]);
   });
 });
