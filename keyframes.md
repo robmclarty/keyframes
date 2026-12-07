@@ -169,3 +169,7 @@ down, so that others, human or agent, can work from it and refine it.
 - **I9 (context-verb)**: A `context` verb that prints the items that apply to the paths a task
   touches, so a harness building an agent's context asks keyframes instead of parsing the report.
   - resolved-by: D11
+- **I10 (fenced-snippet)**: Print the snippet inside comment fences, `<!-- keyframes:begin -->` and
+  `<!-- keyframes:end -->`, as checkride does for its own. A reader then sees where the stock text
+  ends and a repo's own notes begin, and a later version can refresh it in place. numen fenced its
+  copy by hand.
