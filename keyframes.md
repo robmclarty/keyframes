@@ -173,3 +173,7 @@ down, so that others, human or agent, can work from it and refine it.
   `<!-- keyframes:end -->`, as checkride does for its own. A reader then sees where the stock text
   ends and a repo's own notes begin, and a later version can refresh it in place. numen fenced its
   copy by hand.
+- **I11 (plan-stages)**: A plan names its stage, design or maintenance, and each stage has its
+  own default budgets. Design churns decisions and needs room, as numen raised its caps to 100
+  while still settling; maintenance keeps them few. Moving to maintenance is when the plan is
+  pruned, so a raised budget has a planned end, not just a [D12 (budgets-in-plan)] reason.
