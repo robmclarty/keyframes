@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.4.1 — 2026-12-11
+
+A plan can now declare its own budgets, a Decision can say what holds it, and a broken pointer says where its target went.
+
+### Added
+
+- A Decision adjusts a budget with a `budget:` sub-line, as in `- budget: map 8`. Defaults apply first, then the plan, then `check --budget` for one run, so every runner gets the same answer.
+- The text report's `budgets` row and the JSON report's `adjusted_budgets` name who set each adjusted budget: the Decision, or the flag and what it overrode. A new `bad-budget` error covers a `budget:` line that can't be read.
+- `held-by:` is read on Decisions, resolved the way a Constraint's is. It's optional: a Decision without one is never counted as unlinked, and the `decisions` row and JSON count add the held ones, as in `decisions 14 · 13 active · 1 superseded · 1 linked`.
+- A new `held-by-superseded` warning marks a `held-by:` on a superseded Decision, which isn't read.
+- A `broken-pointer` message names the file its target may have moved to, when exactly one other file has the pointer's text, or its file name when it quotes none.
+
+### Changed
+
+- The agent snippet lets an agent update a `held-by:` or `paths:` line when it moves or renames what the line points at. Repos that pasted the snippet need the new bullet from `keyframes init`.
+- `docs/format.md` recommends quoting a citation of the item itself in a pointer, as in `file:test/writes.test.ts#"[C1 (one-writer)]"`, so a test can be renamed without breaking it.
+- The `key-not-allowed` message for `held-by:` now names Constraints, Scenarios and Decisions.
+
+### Internal
+
+- This repo's plan records that budgets are declared in the plan, that Decisions may be held, and that agents mend the pointers they break, plus ideas for a fenced snippet and plan stages.
+- A new note records how volley guards its plan from agent edits.
+
 ## v0.4.0 — 2026-11-22
 
 A new `context` command gives a harness the parts of a plan that apply to the files a task touches, and `check`'s budgets are now defaults a project can adjust.
