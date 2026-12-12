@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.4.2 — 2026-12-11
+
+A fix for the search v0.4.1 added, which could run for a very long time on a tree built to make it.
+
+### Fixed
+
+- The search for where a broken pointer's target moved now counts every file and directory it visits against its 2,000 cap. It used to count only the files it found, so a tree of empty directories, or of links that loop back on themselves, could keep `check` walking far too long.
+
 ## v0.4.1 — 2026-12-11
 
 A plan can now declare its own budgets, a Decision can say what holds it, and a broken pointer says where its target went.
