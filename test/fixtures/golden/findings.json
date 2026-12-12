@@ -31,14 +31,18 @@
     "decisions": {
       "items": 3,
       "active": 2,
-      "superseded": 1
+      "superseded": 1,
+      "linked": 0,
+      "planned": 0,
+      "review": 0,
+      "broken": 0
     },
     "taste": {
       "items": 3
     }
   },
   "words": {
-    "count": 411,
+    "count": 418,
     "budget": 2000
   },
   "adjusted_budgets": [
@@ -185,7 +189,7 @@
       "text": "The worker has a test.",
       "held_by": [
         {
-          "pointer": "file:test/worker.test.ts",
+          "pointer": "file:test/sync/writes.test.ts#\"only the sync worker writes\"",
           "result": "broken"
         }
       ],
@@ -276,28 +280,28 @@
       "id": "D3",
       "slug": "more-room",
       "section": "decisions",
-      "line": 60,
+      "line": 61,
       "text": "The plan may hold more than the defaults allow.",
       "because": "a split isn't worth it yet."
     },
     {
       "id": "T1",
       "section": "taste",
-      "line": 66,
+      "line": 67,
       "text": "Messages are short."
     },
     {
       "id": "T2",
       "slug": "stray",
       "section": "taste",
-      "line": 70,
+      "line": 71,
       "text": "An item under a free-prose heading."
     },
     {
       "id": "T3",
       "slug": "calm",
       "section": "taste",
-      "line": 74,
+      "line": 75,
       "text": "Never cheerful."
     }
   ],
@@ -318,7 +322,7 @@
       "line": 13,
       "severity": "warning",
       "code": "key-not-allowed",
-      "message": "\"held-by:\" goes only on Constraints and Scenarios, so it isn't read on P4"
+      "message": "\"held-by:\" goes only on Constraints, Scenarios and Decisions, so it isn't read on P4"
     },
     {
       "line": 24,
@@ -348,7 +352,7 @@
       "line": 37,
       "severity": "error",
       "code": "broken-pointer",
-      "message": "file:test/worker.test.ts isn't in the repo; fix the path, or add \"(new)\" if it's planned"
+      "message": "file:test/sync/writes.test.ts#\"only the sync worker writes\" isn't in the repo, but test/writes.test.ts has that text; point at it if the file moved, or add \"(new)\" if it's planned"
     },
     {
       "line": 39,
@@ -423,31 +427,37 @@
       "message": "\"superseded-by: C1\" names C1, which isn't a decision; the usual form is - superseded-by: D<n>"
     },
     {
-      "line": 62,
+      "line": 60,
+      "severity": "warning",
+      "code": "held-by-superseded",
+      "message": "D2 is superseded by C1, so its \"held-by:\" isn't read; move it to the decision in force, or drop it"
+    },
+    {
+      "line": 63,
       "severity": "error",
       "code": "bad-budget",
       "message": "\"parts\" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8"
     },
     {
-      "line": 66,
+      "line": 67,
       "severity": "warning",
       "code": "missing-slug",
       "message": "T1 has no slug, so citations to it can't notice a rename; add one: - **T1 (<slug>)**: …"
     },
     {
-      "line": 70,
+      "line": 71,
       "severity": "warning",
       "code": "item-outside-section",
       "message": "T2 is under \"## Notes\", which holds no items; move it under \"## Taste\""
     },
     {
-      "line": 72,
+      "line": 73,
       "severity": "error",
       "code": "duplicate-section",
-      "message": "\"## Taste\" repeats the section from line 64; merge them under one \"## Taste\""
+      "message": "\"## Taste\" repeats the section from line 65; merge them under one \"## Taste\""
     },
     {
-      "line": 76,
+      "line": 77,
       "severity": "warning",
       "code": "unclosed-fence",
       "message": "\"```text\" opens a fence that never closes, so the rest of the file reads as code; end it with a line of ```"
@@ -477,13 +487,13 @@
       "message": "\"## Constraint\" reads fine; the usual form is \"## Constraints\""
     },
     {
-      "line": 62,
+      "line": 63,
       "severity": "note",
       "code": "alternate-form",
       "message": "\"principles=8\" reads fine; the usual form is \"principles 8\""
     }
   ],
   "errors": 12,
-  "warnings": 13,
+  "warnings": 14,
   "notes": 5
 }

@@ -161,7 +161,7 @@ describe('counts', () => {
     ]);
   });
 
-  test('Decisions count the active and the superseded, Questions and Ideas the open and the resolved', () => {
+  test('Decisions count the active, the superseded and the held, Questions and Ideas the open and the resolved', () => {
     const { sections } = report([
       '## Decisions',
       '- **D1 (old)**: Old.',
@@ -169,6 +169,7 @@ describe('counts', () => {
       '  - superseded-by: D2',
       '- **D2 (new)**: New.',
       '  - because: now.',
+      '  - held-by: review',
       '## Questions',
       '- **Q1 (open)**: Open?',
       '- **Q2 (settled)**: Settled?',
@@ -177,7 +178,7 @@ describe('counts', () => {
       '- **I1 (someday)**: Someday.',
     ]);
     expect(sections.map(({ name, breakdown }) => [name, breakdown])).toEqual([
-      ['decisions', [['active', 1], ['superseded', 1]]],
+      ['decisions', [['active', 1], ['superseded', 1], ['linked', 0], ['planned', 0], ['review', 1], ['broken', 0]]],
       ['questions', [['open', 1], ['resolved', 1]]],
       ['ideas', [['open', 1], ['resolved', 0]]],
     ]);

@@ -104,7 +104,7 @@
       "text": "The worker has a test.",
       "held_by": [
         {
-          "pointer": "file:test/worker.test.ts",
+          "pointer": "file:test/sync/writes.test.ts#\"only the sync worker writes\"",
           "result": "broken"
         }
       ],
@@ -171,21 +171,21 @@
     {
       "id": "T1",
       "section": "taste",
-      "line": 66,
+      "line": 67,
       "text": "Messages are short."
     },
     {
       "id": "T2",
       "slug": "stray",
       "section": "taste",
-      "line": 70,
+      "line": 71,
       "text": "An item under a free-prose heading."
     },
     {
       "id": "T3",
       "slug": "calm",
       "section": "taste",
-      "line": 74,
+      "line": 75,
       "text": "Never cheerful."
     }
   ],
@@ -241,5 +241,5 @@
     }
   ],
   "errors": 12,
-  "warnings": 13
+  "warnings": 14
 }

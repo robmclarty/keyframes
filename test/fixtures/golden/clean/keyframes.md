@@ -41,6 +41,7 @@ someone who writes on planes. Good looks like an edit that is never lost. It isn
   - superseded-by: D2
 - **D2 (one-database)**: Each device keeps its notes in one SQLite file.
   - because: one file is easy to back up and to reason about, per [P2 (boring-storage)].
+  - held-by: file:test/writes.test.ts#"[D2 (one-database)]"
 - **D3 (disk-encryption)**: Notes rely on the device's disk encryption.
   - because: a second layer of keys is one more thing to lose.
 - **D4 (room-for-ideas)**: Ideas may run to twelve before the plan splits.

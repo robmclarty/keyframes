@@ -15,6 +15,8 @@ const ORDER: readonly SectionName[] = [
 ];
 
 const STATUSES: readonly Status[] = ['linked', 'planned', 'review', 'unlinked', 'broken'];
+// A Decision's held-by is optional, so one without it isn't counted as unlinked.
+const HELD_DECISIONS: readonly Status[] = ['linked', 'planned', 'review', 'broken'];
 const PATH_RESULTS: readonly Result[] = ['planned', 'broken'];
 
 /** How many of `values` are `value`. */
@@ -39,9 +41,11 @@ const breakdown = (name: SectionName, entries: readonly Entry[]): (readonly [str
     }
     case 'decisions': {
       const superseded = items.filter((item) => has(item, 'superseded-by')).length;
+      const statuses = entries.map((entry) => entry.links.status);
       return [
         ['active', items.length - superseded],
         ['superseded', superseded],
+        ...HELD_DECISIONS.map((status) => [status, tally(statuses, status)] as const),
       ];
     }
     case 'questions':

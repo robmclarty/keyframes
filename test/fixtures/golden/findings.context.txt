@@ -18,7 +18,7 @@
 - **C2 (small-payloads)**: A sync payload stays small.
   - because: phones are slow.
 - **C3 (tested)**: The worker has a test.
-  - held-by: file:test/worker.test.ts
+  - held-by: file:test/sync/writes.test.ts#"only the sync worker writes"
 - **C4 (handler)**: The handler exists.
   - held-by: file:src/api/handler.ts
 - **C5 (later)**: Writes are batched.

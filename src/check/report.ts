@@ -12,13 +12,14 @@ export type Entry = { readonly item: Item; readonly links: Links };
 /** What a pointer or path resolved to: `resolved`, `planned`, `broken`, or `review`. */
 export type Result = NonNullable<Links['heldBy']>[number]['result'];
 
-/** What a Constraint's or Scenario's pointers add up to. */
+/** What the pointers of a Constraint, a Scenario or a held Decision add up to. */
 export type Status = NonNullable<Links['status']>;
 
 /**
  * One itemized section's count: its items, then what they break down into, in the report's order.
  * Map parts break down into their paths, Constraints and Scenarios into statuses, Decisions into
- * active and superseded, and Questions and Ideas into open and resolved.
+ * active and superseded and then the statuses of those with a held-by, and Questions and Ideas into
+ * open and resolved.
  */
 export type SectionCount = {
   readonly name: SectionName;
@@ -36,7 +37,7 @@ export type ReportItem = {
   readonly because: string | undefined;
   readonly paths: readonly { readonly path: string; readonly result: Result }[] | undefined;
   readonly heldBy: readonly { readonly pointer: string; readonly result: Result }[] | undefined;
-  /** On Constraints and Scenarios only. */
+  /** On Constraints and Scenarios, and on a Decision that has a held-by. */
   readonly status: Status | undefined;
   /** The ID it names in its usual form, or the value as written when it names none. */
   readonly supersededBy: string | undefined;

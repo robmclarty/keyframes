@@ -149,9 +149,9 @@ someone asks for it. [format.md](format.md#sections) has the full table.
 
 Two kinds of sub-line tie the plan to files, and `check` follows both into the repo.
 
-**`held-by:` says what holds a Constraint or a Scenario.** Point at the test, lint rule or config
-entry that enforces it, and quote a name from inside that file, so the plan notices when it's
-renamed or deleted:
+**`held-by:` says what holds a Constraint, a Scenario or a Decision.** Point at the test, lint
+rule or config entry that enforces it, and quote a name from inside that file, so the plan notices
+when it's renamed or deleted:
 
 <!-- check: no-intent -->
 

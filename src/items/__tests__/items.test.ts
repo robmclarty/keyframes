@@ -483,7 +483,7 @@ describe('sub-line findings', () => {
   });
 
   test.each([
-    ['held-by', '## Principles', '- **P1 (calm)**: Calm.', 'Constraints and Scenarios'],
+    ['held-by', '## Principles', '- **P1 (calm)**: Calm.', 'Constraints, Scenarios and Decisions'],
     ['paths', '## Constraints', '- **C1 (one-writer)**: One writer.', 'Map parts'],
     ['superseded-by', '## Questions', '- **Q1 (sharing)**: Share?', 'Decisions'],
     ['resolved-by', '## Taste', '- **T1 (calm)**: Calm.', 'Questions and Ideas'],

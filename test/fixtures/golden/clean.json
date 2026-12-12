@@ -31,7 +31,11 @@
     "decisions": {
       "items": 4,
       "active": 3,
-      "superseded": 1
+      "superseded": 1,
+      "linked": 1,
+      "planned": 0,
+      "review": 0,
+      "broken": 0
     },
     "taste": {
       "items": 1
@@ -48,7 +52,7 @@
     }
   },
   "words": {
-    "count": 356,
+    "count": 360,
     "budget": 2000
   },
   "adjusted_budgets": [
@@ -196,13 +200,20 @@
       "section": "decisions",
       "line": 42,
       "text": "Each device keeps its notes in one SQLite file.",
-      "because": "one file is easy to back up and to reason about, per [P2 (boring-storage)]."
+      "because": "one file is easy to back up and to reason about, per [P2 (boring-storage)].",
+      "held_by": [
+        {
+          "pointer": "file:test/writes.test.ts#\"[D2 (one-database)]\"",
+          "result": "resolved"
+        }
+      ],
+      "status": "linked"
     },
     {
       "id": "D3",
       "slug": "disk-encryption",
       "section": "decisions",
-      "line": 44,
+      "line": 45,
       "text": "Notes rely on the device's disk encryption.",
       "because": "a second layer of keys is one more thing to lose."
     },
@@ -210,7 +221,7 @@
       "id": "D4",
       "slug": "room-for-ideas",
       "section": "decisions",
-      "line": 46,
+      "line": 47,
       "text": "Ideas may run to twelve before the plan splits.",
       "because": "sharing features wait there until someone asks, and a split isn't worth it yet."
     },
@@ -218,21 +229,21 @@
       "id": "T1",
       "slug": "quiet",
       "section": "taste",
-      "line": 52,
+      "line": 53,
       "text": "Messages are short, and never cheerful."
     },
     {
       "id": "Q1",
       "slug": "merging",
       "section": "questions",
-      "line": 56,
+      "line": 57,
       "text": "How should two edits to one line merge?"
     },
     {
       "id": "Q2",
       "slug": "encryption",
       "section": "questions",
-      "line": 57,
+      "line": 58,
       "text": "Should notes be encrypted at rest?",
       "resolved_by": "D3"
     },
@@ -240,7 +251,7 @@
       "id": "I1",
       "slug": "web-viewer",
       "section": "ideas",
-      "line": 62,
+      "line": 63,
       "text": "A read-only web view of one note, for sharing."
     }
   ],

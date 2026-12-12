@@ -137,7 +137,7 @@ An item is a bullet at the start of a line, under its section:
 | Key | Goes on | What it holds |
 | --- | --- | --- |
 | `because` | any item | Why. Every Decision should have one. |
-| `held-by` | Constraints and Scenarios | What holds it: `review`, pointers to files, or both ([Pointers](#pointers)) |
+| `held-by` | Constraints, Scenarios and Decisions | What holds it: `review`, pointers to files, or both ([Pointers](#pointers)) |
 | `paths` | Map parts | Where the part lives ([The Map](#the-map)) |
 | `superseded-by` | Decisions | The ID of the decision that replaced this one, such as `D9` |
 | `resolved-by` | Questions and Ideas | The ID of the decision that settled it, such as `D9` |
@@ -215,7 +215,7 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
 
 ## Pointers
 
-`held-by:` on a Constraint or a Scenario says what holds it:
+`held-by:` on a Constraint, a Scenario or a Decision says what holds it:
 
 | Pointer | Resolves when |
 | --- | --- |
@@ -234,6 +234,13 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
   1 MiB isn't searched for text.
 - **One kind of pointer is enough**, *because* every test, lint rule and config entry lives in a
   file.
+- **Point at a citation when you can.** Cite the item in the test's name or in a comment beside
+  it, and quote that: `file:test/writes.test.ts#"[C1 (one-writer)]"`. The test can then be
+  renamed without breaking the pointer, and the file says what it holds to whoever is about to
+  delete it.
+- **When a pointer breaks because its target moved, the message says where it went**, if exactly
+  one other file has the pointer's text, or its file name when it has no text. `check` looks under
+  the top-level directories the plan's Map paths and pointers are in.
 
 Each Constraint and Scenario gets a status from its pointers:
 
@@ -261,6 +268,11 @@ Each Constraint and Scenario gets a status from its pointers:
 
 `unlinked` and `review` are counted, not warned, *because* a warning should mean "probably a
 mistake", and most constraints start life without a check.
+
+**On a Decision, `held-by:` is optional.** One without it has no status and isn't counted as
+`unlinked`, since most decisions are choices no test can hold. A superseded Decision's `held-by:`
+isn't read, and gets a `held-by-superseded` warning: move the pointer to the decision that
+replaced it, or drop it.
 
 ## The Map
 
@@ -502,6 +514,7 @@ An error fails a run. A warning fails it only under `--strict`. A note never doe
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
 | `unknown-key` | warning | A sub-line's key isn't one of the six |
 | `key-not-allowed` | warning | A key on the wrong kind of item, such as `held-by` on a Principle |
+| `held-by-superseded` | warning | A superseded Decision has a `held-by:`, which isn't read |
 | `missing-because` | warning | A Decision doesn't say why |
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |
 | `planned-text-missing` | warning | A `(new)` pointer's file exists but doesn't contain its text: a typo? |

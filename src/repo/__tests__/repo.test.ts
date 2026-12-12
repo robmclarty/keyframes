@@ -213,7 +213,7 @@ describe('statuses', () => {
     expect(pointers(value).status).toBe(status);
   });
 
-  test('an item with no held-by is unlinked, and only Constraints and Scenarios carry a status', () => {
+  test('an item with no held-by is unlinked, and only Constraints and Scenarios carry a status without one', () => {
     const { links } = resolve([
       '## Constraints',
       '- **C1 (one-writer)**: Only one writer.',
@@ -244,6 +244,146 @@ describe('statuses', () => {
       [5, 'review'],
     ]);
     expect(findings.map(({ line, code }) => [line, code])).toEqual([[4, 'broken-pointer']]);
+  });
+});
+
+/** A Decision as plan lines, with `subLines` under it. */
+const decided = (...subLines: string[]): string[] => [
+  '## Decisions',
+  '- **D1 (one-writer)**: Only the sync worker writes.',
+  '  - because: two writers race.',
+  ...subLines,
+];
+
+/** A Constraint whose pointer's file is gone, after the lines of `other`, which name more of the tree. */
+const beside = (other: string): string[] => [
+  ...other.split('\n'),
+  '## Constraints',
+  '- **C1 (one-writer)**: Only the sync worker writes.',
+  '  - held-by: file:test/writes.test.ts#"only the sync worker writes"',
+];
+
+describe('held-by on a Decision', () => {
+  test('resolves the way a Constraint’s does, into a status [D13 (held-decisions)]', () => {
+    const found = (value: string) => {
+      const { links, findings } = resolve(decided(`  - held-by: ${value}`));
+      return [links[0]?.status, findings.map(({ code }) => code)];
+    };
+    expect(found('file:test/writes.test.ts#"only the sync worker writes"')).toEqual(['linked', []]);
+    expect(found('review')).toEqual(['review', []]);
+    expect(found('file:src/gone.ts (new)')).toEqual(['planned', []]);
+    expect(found('file:src/gone.ts')).toEqual(['broken', ['broken-pointer']]);
+    expect(found('test:signing')).toEqual(['broken', ['bad-pointer']]);
+  });
+
+  test('is optional: a Decision without one has no status, and is never unlinked', () => {
+    const { links, findings } = resolve(decided());
+    expect(links).toEqual([{ id: 'D1', line: 2, heldBy: undefined, status: undefined, paths: undefined }]);
+    expect(findings).toEqual([]);
+  });
+
+  test('reads either order of because and held-by', () => {
+    const { links } = resolve([
+      '## Decisions',
+      '- **D1 (one-writer)**: Only the sync worker writes.',
+      '  - held-by: review',
+      '  - because: two writers race.',
+    ]);
+    expect(links[0]?.status).toBe('review');
+  });
+
+  test('warns on a superseded Decision, and reads none of its pointers', () => {
+    const { links, findings } = resolve([
+      ...decided('  - superseded-by: D2', '  - held-by: file:src/gone.ts'),
+      '- **D2 (two-writers)**: Two workers write.',
+      '  - because: one was too slow.',
+    ]);
+    expect(links[0]).toMatchObject({ heldBy: undefined, status: undefined });
+    expect(findings).toEqual([
+      {
+        line: 5,
+        severity: 'warning',
+        code: 'held-by-superseded',
+        message: `D1 is superseded by D2, so its "held-by:" isn't read; move it to the decision in force, or drop it`,
+      },
+    ]);
+  });
+});
+
+describe('a pointer quoting a citation of its own item', () => {
+  const files = { 'test/writes.test.ts': "// Holds [C1 (one-writer)].\ntest('renamed freely', () => {});\n" };
+
+  test('resolves while the file cites the item, whatever the test is called', () => {
+    expect(pointers('file:test/writes.test.ts#"[C1 (one-writer)]"', files)).toEqual({
+      held: [['file:test/writes.test.ts#"[C1 (one-writer)]"', 'resolved']],
+      status: 'linked',
+      codes: [],
+    });
+  });
+
+  test('can be planned, since only a trailing (new) marks it', () => {
+    expect(pointers('file:test/gone.test.ts#"[C1 (one-writer)]" (new)', files).status).toBe('planned');
+  });
+});
+
+describe('a broken pointer whose target may have moved', () => {
+  const message = (value: string, files: Readonly<Record<string, string>>, plan = held(value)): string | undefined =>
+    resolve(plan, files).findings.find(({ code }) => code === 'broken-pointer')?.message;
+  const test1 = "test('only the sync worker writes', () => {});\n";
+
+  test('names the one other file that has its text', () => {
+    expect(message('file:test/writes.test.ts#"only the sync worker writes"', { 'test/e2e/sync.test.ts': test1 })).toBe(
+      `file:test/writes.test.ts#"only the sync worker writes" isn't in the repo, but test/e2e/sync.test.ts has that text; point at it if the file moved, or add "(new)" if it's planned`,
+    );
+  });
+
+  test('names the file the text moved to when the pointer’s file is still there', () => {
+    expect(
+      message('file:test/writes.test.ts#"only the sync worker writes"', {
+        'test/writes.test.ts': '',
+        'test/sync.test.ts': test1,
+      }),
+    ).toBe(
+      `file:test/writes.test.ts#"only the sync worker writes" doesn't contain that text, but test/sync.test.ts does; point at it if the text moved, or add "(new)" if it's planned`,
+    );
+  });
+
+  test('names the one other file with its name when it quotes no text', () => {
+    expect(message('file:test/writes.test.ts', { 'test/store/writes.test.ts': '', 'test/store/reads.test.ts': '' })).toBe(
+      `file:test/writes.test.ts isn't in the repo, but test/store/writes.test.ts is; point at it if the file moved, or add "(new)" if it's planned`,
+    );
+  });
+
+  test('looks under the directories the Map and the other pointers are in', () => {
+    const files = { 'src/sync/__tests__/writes.test.ts': test1, 'lib/reads.ts': '' };
+    const moved = 'but src/sync/__tests__/writes.test.ts has that text';
+    expect(message('', files, beside('## Map\n- **M1 (sync)**: The worker.\n  - paths: src/sync/'))).toContain(moved);
+    expect(message('', files, beside('## Scenarios\n- **S1 (reads)**: Reads.\n  - held-by: file:src/reads.ts (new)'))).toContain(moved);
+    expect(message('', files, beside('## Map\n- **M1 (lib)**: The library.\n  - paths: lib/'))).toBe(
+      `file:test/writes.test.ts#"only the sync worker writes" isn't in the repo; fix the path, or add "(new)" if it's planned`,
+    );
+  });
+
+  test.each([
+    ['two files match', { 'test/a.test.ts': test1, 'test/b.test.ts': test1 }],
+    ['none does', { 'test/a.test.ts': '' }],
+    ['the only match is a plan, which quotes the text itself', { 'test/keyframes.md': test1 }],
+    ['the only match is over 1 MiB', { 'test/big.test.ts': `${test1}${'x'.repeat(MIB)}` }],
+    [
+      'a directory holds more than 2,000 files',
+      Object.fromEntries([['test/a.test.ts', test1], ...Array.from({ length: 2000 }, (_, at) => [`test/many/${String(at)}.ts`, ''])]),
+    ],
+  ])('suggests nothing when %s', (_, files) => {
+    expect(message('file:test/writes.test.ts#"only the sync worker writes"', files)).toBe(
+      `file:test/writes.test.ts#"only the sync worker writes" isn't in the repo; fix the path, or add "(new)" if it's planned`,
+    );
+  });
+
+  test('gives the same suggestion from an in-memory repo whatever order its files were added in', () => {
+    const files = { 'test/z.test.ts': '', 'test/e2e/sync.test.ts': test1, 'test/a.test.ts': '' };
+    const reversed = Object.fromEntries(Object.entries(files).toReversed());
+    const value = 'file:test/writes.test.ts#"only the sync worker writes"';
+    expect(message(value, reversed)).toBe(message(value, files));
   });
 });
 

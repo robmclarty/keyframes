@@ -143,7 +143,7 @@ In every known section except Intent, an item is a top-level list item, with its
 | Key | Allowed on | Value |
 | --- | --- | --- |
 | `because` | any item | Why. Expected on every Decision. |
-| `held-by` | C, S | `review`, one or more pointers, or both, comma-separated |
+| `held-by` | C, S, D | `review`, one or more pointers, or both, comma-separated |
 | `paths` | M | Repo paths, comma-separated; directories end in `/` |
 | `superseded-by` | D | The ID of the decision that replaces this one |
 | `resolved-by` | Q, I | The ID of the decision that settled this question or idea |
@@ -203,6 +203,15 @@ read as either, and prose never fails a run:
 
 - Add `(new)` after a pointer whose target doesn't exist yet. It's **planned**: counted, not an
   error.
+- The text can be a citation of the item itself, as in `file:test/writes.test.ts#"[C3 (one-writer)]"`,
+  with that citation in the test's name or in a comment beside it. It's the form that needs the
+  least upkeep, *because* the test can be renamed without breaking the pointer, and the file says
+  what it holds to whoever is about to delete it.
+- A broken pointer's message names the file its target may have moved to: the one other file with
+  the pointer's text, or with its file name when it has no text. `check` looks under the top-level
+  directories the plan's Map paths and pointers are in, and says nothing when no file or more than
+  one matches, or when a directory holds more than 2,000 files. It only suggests, and never
+  follows the move itself.
 - One pointer kind is enough, *because* every test, lint rule and config entry lives in a file.
   Naming tools would tie the format to them.
 - Inside `"<text>"`, `\"` and `\\` are escapes, and commas don't split pointers.
@@ -338,7 +347,7 @@ An unexpected error in any command prints one line, `keyframes: <message>`, and 
   - Files are read as UTF-8 with CRLF normalized before text matching. A pointer's file over
     1 MiB isn't searched.
 
-**Item statuses**, for Constraints and Scenarios:
+**Item statuses**, for Constraints and Scenarios, and for a Decision that has a `held-by:`:
 
 | Status | Meaning |
 | --- | --- |
@@ -350,6 +359,11 @@ An unexpected error in any command prints one line, `keyframes: <message>`, and 
 
 `unlinked` and `review` are counted, not warned, *because* a warning should mean "probably a
 mistake", and most constraints start life without a check.
+
+On a Decision, `held-by:` is optional. A Decision without one has no status and isn't counted as
+`unlinked`, *because* most decisions are choices of design or naming that no test can hold. A
+superseded Decision's `held-by:` is `held-by-superseded` and isn't read, *because* a decision no
+longer in force holds nothing, and a pointer nobody maintains shouldn't fail a run.
 
 ### Findings
 
@@ -377,6 +391,7 @@ fails it only under `--strict`, and a note never does.
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
 | `unknown-key` | warning | A sub-line key isn't one of the six |
 | `key-not-allowed` | warning | A known key on the wrong kind of item, such as `held-by` on a Principle |
+| `held-by-superseded` | warning | A superseded Decision has a `held-by:`, which isn't read |
 | `missing-because` | warning | A Decision without `because:` |
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |
 | `planned-text-missing` | warning | A `(new)` pointer's file exists but doesn't contain its text: a typo? |
@@ -465,7 +480,8 @@ knowing anything about the harness:
 
 - `sections` has a count for each itemized section the plan has: its `items`, then what they break
   down into, as the text report shows them. That's `paths`, `planned` and `broken` for the Map, the
-  five statuses for Constraints and Scenarios, `active` and `superseded` for Decisions, and `open`
+  five statuses for Constraints and Scenarios, `active` and `superseded` for Decisions, then
+  `linked`, `planned`, `review` and `broken` for the Decisions that have a `held-by:`, and `open`
   and `resolved` for Questions and Ideas.
 - `items` lists every item in the plan, in line order. Each has its `id`, `slug` (if it has one),
   `section`, `line` and `text`, plus the sub-lines it has: `because`, `paths`, `held_by`,
@@ -480,7 +496,8 @@ knowing anything about the harness:
 - `text` is the item's prose without its ID or its sub-lines. Its lines are joined with `\n`, and
   their indentation is removed.
 - Every path and pointer carries a `result`: `resolved`, `planned` or `broken`, or `review` for
-  the `review` pointer. Constraints and Scenarios also carry their item `status`.
+  the `review` pointer. Constraints and Scenarios also carry their item `status`, and so does a
+  Decision that has a `held-by:`.
 
 Within a `schema_version`, fields are only ever added, so a reader should ignore a field it doesn't
 know. The step `feat(report): count, budget, and render text and JSON` settled this item shape,
@@ -873,6 +890,8 @@ This project's intent is in `keyframes.md`. Read it before you change code.
 - When your work relies on an item, cite it as `[C3 (slug)]` in your summary or commit message.
 - Don't edit `keyframes.md` unless a person asks you to. If it looks wrong or incomplete, say so
   and propose the change.
+- The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
+  that line to match, and say that you did.
 - After changing anything the plan points at, run `npx @robmclarty/keyframes check`.
 ```
 

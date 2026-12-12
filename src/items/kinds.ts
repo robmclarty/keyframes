@@ -37,7 +37,7 @@ const KEYS: ReadonlyMap<string, Key> = new Map<string, Key>([
 // The items each key goes on, and how a message names them. `because` goes on any item.
 const ALLOWED: Readonly<Record<Key, readonly [readonly SectionName[], string] | undefined>> = {
   because: undefined,
-  'held-by': [['constraints', 'scenarios'], 'Constraints and Scenarios'],
+  'held-by': [['constraints', 'scenarios', 'decisions'], 'Constraints, Scenarios and Decisions'],
   paths: [['map'], 'Map parts'],
   'superseded-by': [['decisions'], 'Decisions'],
   'resolved-by': [['questions', 'ideas'], 'Questions and Ideas'],

@@ -150,7 +150,7 @@
           }
         },
         "held_by": {
-          "description": "A Constraint's or Scenario's pointers, each in its usual form.",
+          "description": "The pointers of a Constraint, a Scenario or a Decision, each in its usual form.",
           "type": "array",
           "items": {
             "type": "object",
@@ -169,7 +169,7 @@
           }
         },
         "status": {
-          "description": "On Constraints and Scenarios: what their pointers add up to.",
+          "description": "On Constraints and Scenarios, and on a Decision that has a held-by: what their pointers add up to.",
           "enum": [
             "linked",
             "planned",

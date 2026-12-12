@@ -1,0 +1,71 @@
+import type { Repo } from './repo.js';
+
+/**
+ * Finds where a pointer's target may have moved to: the one other file, near `path`, that
+ * `matches`, or nothing when no file or more than one does.
+ */
+export type FindMoved = (path: string, matches: (candidate: string) => boolean) => string | undefined;
+
+// The most files one top-level directory may hold and still be searched, and how deep it may go.
+// Past either, nothing is suggested, so a huge or looping tree costs a bounded walk.
+const MAX_FILES = 2000;
+const MAX_DEPTH = 32;
+// A plan quotes its own pointers' text, so a plan is never where a target moved to.
+const PLAN = 'keyframes.md';
+
+/** A path's last segment. */
+const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
+
+/** A path's first segment when it has more than one: the top-level directory it's under. */
+export const topOf = (path: string): string | undefined =>
+  path.includes('/') ? path.slice(0, path.indexOf('/')) : undefined;
+
+/** Every file under `directory`, in sorted order, or undefined past `room` files or `depth` levels. */
+const filesUnder = (repo: Repo, directory: string, room: number, depth: number): readonly string[] | undefined => {
+  if (depth > MAX_DEPTH) {
+    return undefined;
+  }
+  const files: string[] = [];
+  for (const name of repo.list(directory) ?? []) {
+    const path = `${directory}/${name}`;
+    const kind = repo.stat(path)?.kind;
+    const more = kind === 'directory' ? filesUnder(repo, path, room - files.length, depth + 1) : [];
+    if (more === undefined) {
+      return undefined;
+    }
+    files.push(...(kind === 'file' ? [path] : more));
+    if (files.length > room) {
+      return undefined;
+    }
+  }
+  return files;
+};
+
+/**
+ * A finder that searches the top-level directories in `roots`, and the one the pointer itself is
+ * under, each walked once at most. It only reads, in sorted order, so it answers the same way
+ * everywhere. A directory too large to walk means no suggestion at all, never a partial one.
+ */
+export const findMoved = (repo: Repo, roots: readonly string[]): FindMoved => {
+  const walked = new Map<string, readonly string[] | undefined>();
+  const under = (root: string): readonly string[] | undefined => {
+    if (!walked.has(root)) {
+      walked.set(root, repo.stat(root)?.kind === 'directory' ? filesUnder(repo, root, MAX_FILES, 1) : []);
+    }
+    return walked.get(root);
+  };
+  return (path, matches) => {
+    const own = topOf(path);
+    const found = [...new Set(own === undefined ? roots : [...roots, own])].toSorted().map(under);
+    if (found.includes(undefined)) {
+      return undefined;
+    }
+    const [first, ...others] = found
+      .flatMap((files) => files ?? [])
+      .filter((candidate) => candidate !== path && nameOf(candidate).toLowerCase() !== PLAN && matches(candidate));
+    return others.length === 0 ? first : undefined;
+  };
+};
+
+/** Whether two paths end in the same file name. */
+export const sameName = (a: string, b: string): boolean => nameOf(a) === nameOf(b);

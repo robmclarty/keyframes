@@ -18,5 +18,7 @@ This project's intent is in \`keyframes.md\`. Read it before you change code.
 - When your work relies on an item, cite it as \`[C3 (slug)]\` in your summary or commit message.
 - Don't edit \`keyframes.md\` unless a person asks you to. If it looks wrong or incomplete, say so
   and propose the change.
+- The one exception: when you move or rename what a \`held-by:\` or \`paths:\` line points at, update
+  that line to match, and say that you did.
 - After changing anything the plan points at, run \`npx @robmclarty/keyframes check\`.
 `;

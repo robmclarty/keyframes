@@ -1,12 +1,13 @@
 import type { Item } from '../items/index.js';
 import { finding, type Finding } from '../scan/index.js';
+import { sameName, type FindMoved } from './moved.js';
 import { OUTSIDE, pathNote, readClaim, readPath, shown, type ReadPath } from './paths.js';
 import type { Repo } from './repo.js';
 
 /** What a pointer or path resolved to. `review` is the review pointer, which a person checks. */
 export type Result = 'resolved' | 'planned' | 'broken' | 'review';
 
-/** What a Constraint's or Scenario's pointers add up to. */
+/** What the pointers of a Constraint, a Scenario or a held Decision add up to. */
 export type Status = 'linked' | 'planned' | 'review' | 'unlinked' | 'broken';
 
 /** A pointer in its usual form, the line it's on, and what it resolved to. */
@@ -100,6 +101,15 @@ const readPointer = (written: string): Pointer => {
     : { kind: 'file', ...path, text: quoted, planned, written: text };
 };
 
+/** The path of every file pointer a held-by names, as far as each can be read. */
+export const pointedAt = (sub: SubLine): string[] =>
+  sub.parts.flatMap((part) =>
+    splitPointers(part.text).flatMap((written) => {
+      const pointer = readPointer(written);
+      return pointer.kind === 'file' ? [pointer.path] : [];
+    }),
+  );
+
 /** A file pointer in its usual form, its text quoted with `\"` and `\\` escaped. */
 const usual = (pointer: FilePointer): string => {
   const text = pointer.text?.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
@@ -110,11 +120,38 @@ const usual = (pointer: FilePointer): string => {
 const contains = (repo: Repo, path: string, text: string): boolean =>
   new TextDecoder().decode(repo.read(path)).replaceAll('\r\n', '\n').includes(text);
 
+/** The file a broken pointer's target may have moved to: the one with its text, or with its name. */
+const movedTo = (pointer: FilePointer, repo: Repo, find: FindMoved): string | undefined => {
+  const { text } = pointer;
+  return find(pointer.path, (candidate) => {
+    if (text === undefined) {
+      return sameName(candidate, pointer.path);
+    }
+    const stat = repo.stat(candidate);
+    return stat?.kind === 'file' && stat.size <= MAX_SIZE && contains(repo, candidate, text);
+  });
+};
+
+/** Why a pointer is broken and how to fix it, naming the file its target may have moved to. */
+const whyBroken = (pointer: FilePointer, missing: boolean, moved: string | undefined): string => {
+  const planned = `add "(new)" if it's planned`;
+  if (missing) {
+    const there = pointer.text === undefined ? `${String(moved)} is` : `${String(moved)} has that text`;
+    return moved === undefined
+      ? `isn't in the repo; fix the path, or ${planned}`
+      : `isn't in the repo, but ${there}; point at it if the file moved, or ${planned}`;
+  }
+  return moved === undefined
+    ? `doesn't contain that text; fix it, or ${planned}`
+    : `doesn't contain that text, but ${moved} does; point at it if the text moved, or ${planned}`;
+};
+
 /** What a file pointer resolves to, and what it finds on `line`. */
 const resolveFile = (
   pointer: FilePointer,
   repo: Repo,
   line: number,
+  find: FindMoved,
 ): readonly [Result, readonly Finding[]] => {
   const name = usual(pointer);
   const stat = repo.stat(pointer.path);
@@ -146,14 +183,17 @@ const resolveFile = (
   const why =
     stat?.kind === 'directory'
       ? 'is a directory; a pointer names a file'
-      : missing
-        ? `isn't in the repo; fix the path, or add "(new)" if it's planned`
-        : `doesn't contain that text; fix it, or add "(new)" if it's planned`;
+      : whyBroken(pointer, missing, movedTo(pointer, repo, find));
   return ['broken', [finding('broken-pointer', line, `${name} ${why}`)]];
 };
 
 /** What one pointer, as written on `line`, resolves to, and what it finds. */
-const resolvePointer = (written: string, repo: Repo, line: number): readonly [PointerLink, readonly Finding[]] => {
+const resolvePointer = (
+  written: string,
+  repo: Repo,
+  line: number,
+  find: FindMoved,
+): readonly [PointerLink, readonly Finding[]] => {
   const pointer = readPointer(written);
   if (pointer.kind === 'review') {
     return [{ pointer: 'review', line, result: 'review' }, []];
@@ -165,7 +205,7 @@ const resolvePointer = (written: string, repo: Repo, line: number): readonly [Po
       [finding('bad-pointer', line, `"${shownAs}" ${pointer.problem}`)],
     ];
   }
-  const [result, findings] = resolveFile(pointer, repo, line);
+  const [result, findings] = resolveFile(pointer, repo, line, find);
   const note = pointer.varied
     ? [finding('alternate-form', line, pathNote(pointer.written, usual(pointer)))]
     : [];
@@ -190,11 +230,12 @@ const statusOf = (links: readonly PointerLink[] | undefined): Status => {
 /**
  * Resolves a held-by sub-line: each pointer, on the line it's written on, and the item's status. A
  * comma ending a line, as a list across lines has, adds no pointer, while a held-by with none is
- * bad-pointer.
+ * bad-pointer. A broken pointer's message names the file `find` says its target may have moved to.
  */
 export const resolveHeldBy = (
   sub: SubLine | undefined,
   repo: Repo,
+  find: FindMoved,
 ): { readonly links: readonly PointerLink[] | undefined; readonly status: Status; readonly findings: readonly Finding[] } => {
   if (sub === undefined) {
     return { links: undefined, status: 'unlinked', findings: [] };
@@ -202,7 +243,7 @@ export const resolveHeldBy = (
   const resolved = sub.parts.flatMap((part) =>
     splitPointers(part.text)
       .filter((written) => written.trim() !== '')
-      .map((written) => resolvePointer(written, repo, part.line)),
+      .map((written) => resolvePointer(written, repo, part.line, find)),
   );
   const links = resolved.map(([link]) => link);
   const empty =

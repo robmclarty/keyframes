@@ -23,6 +23,7 @@ const SEVERITIES = {
   'missing-slug': 'warning',
   'unknown-key': 'warning',
   'key-not-allowed': 'warning',
+  'held-by-superseded': 'warning',
   'missing-because': 'warning',
   'built-not-new': 'warning',
   'planned-text-missing': 'warning',

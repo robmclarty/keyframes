@@ -5,11 +5,11 @@ principles    2
 map           3 parts · 3 paths · 1 planned
 constraints   4 · 1 linked · 1 planned · 1 review · 1 unlinked
 scenarios     1 · 1 linked
-decisions     4 · 3 active · 1 superseded
+decisions     4 · 3 active · 1 superseded · 1 linked
 taste         1
 questions     2 · 1 open · 1 resolved
 ideas         1 · 1 open
-words         356 of 2000
+words         360 of 2000
 budgets       ideas 12 (D4; default 10)
 
 no findings

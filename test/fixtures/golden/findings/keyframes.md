@@ -34,7 +34,7 @@
   - because: phones are slow.
   - because: networks are slower.
 - **C3 (tested)**: The worker has a test.
-  - held-by: file:test/worker.test.ts
+  - held-by: file:test/sync/writes.test.ts#"only the sync worker writes"
 - **C4 (handler)**: The handler exists.
   - held-by: file:src/api/handler.ts (new)
 - **C5 (later)**: Writes are batched.
@@ -57,6 +57,7 @@
 - **D2 (postgres)**: The server used Postgres.
   - because: it was what we knew.
   - superseded-by: C1
+  - held-by: review
 - **D3 (more-room)**: The plan may hold more than the defaults allow.
   - because: a split isn't worth it yet.
   - budget: parts 8, principles=8

@@ -124,6 +124,18 @@ down, so that others, human or agent, can work from it and refine it.
   - because: a flag lives with whoever runs the command, so runners disagree
     [P3 (same-answer-everywhere)], and a loosened budget needs a reason and a person behind it in
     the file [P1 (people-own-it)].
+- **D13 (held-decisions)**: A Decision may take `held-by:`, read the way a Constraint's is. It's
+  optional, so a Decision without one isn't counted as unlinked, and one on a superseded Decision
+  warns and isn't read.
+  - because: a decision a test holds shouldn't need restating as a Constraint to say so, and most
+    decisions are choices no test can hold.
+  - held-by: `file:src/repo/__tests__/repo.test.ts#"[D13 (held-decisions)]"`
+- **D14 (agents-mend-pointers)**: An agent that moves or renames what a `held-by:` or `paths:`
+  line points at updates that line, and says so. It's the one edit to the plan an agent makes
+  unasked.
+  - because: where a target lives is a fact about the tree, not intent
+    [P1 (people-own-it)], and a check an agent can break but not mend gets routed around
+    [P6 (constrain-not-block)].
 
 ## Taste
 
