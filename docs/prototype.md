@@ -210,8 +210,8 @@ read as either, and prose never fails a run:
 - A broken pointer's message names the file its target may have moved to: the one other file with
   the pointer's text, or with its file name when it has no text. `check` looks under the top-level
   directories the plan's Map paths and pointers are in, and says nothing when no file or more than
-  one matches, or when a directory holds more than 2,000 files. It only suggests, and never
-  follows the move itself.
+  one matches, or when a directory holds more than 2,000 files and directories. It only suggests,
+  and never follows the move itself.
 - One pointer kind is enough, *because* every test, lint rule and config entry lives in a file.
   Naming tools would tie the format to them.
 - Inside `"<text>"`, `\"` and `\\` are escapes, and commas don't split pointers.

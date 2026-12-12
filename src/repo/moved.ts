@@ -6,9 +6,10 @@ import type { Repo } from './repo.js';
  */
 export type FindMoved = (path: string, matches: (candidate: string) => boolean) => string | undefined;
 
-// The most files one top-level directory may hold and still be searched, and how deep it may go.
-// Past either, nothing is suggested, so a huge or looping tree costs a bounded walk.
-const MAX_FILES = 2000;
+// The most entries, files and directories together, one top-level directory may hold and still be
+// searched, and how deep it may go. Past either, nothing is suggested. Every entry visited counts,
+// so a tree of empty directories, or of links that loop back on themselves, costs a bounded walk.
+const MAX_ENTRIES = 2000;
 const MAX_DEPTH = 32;
 // A plan quotes its own pointers' text, so a plan is never where a target moved to.
 const PLAN = 'keyframes.md';
@@ -20,23 +21,27 @@ const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 export const topOf = (path: string): string | undefined =>
   path.includes('/') ? path.slice(0, path.indexOf('/')) : undefined;
 
-/** Every file under `directory`, in sorted order, or undefined past `room` files or `depth` levels. */
-const filesUnder = (repo: Repo, directory: string, room: number, depth: number): readonly string[] | undefined => {
+/** How many more entries a walk may visit. One is shared by a whole walk, and counts down. */
+type Room = { left: number };
+
+/** Every file under `directory`, in sorted order, or undefined once `room` runs out or past `depth` levels. */
+const filesUnder = (repo: Repo, directory: string, room: Room, depth: number): readonly string[] | undefined => {
   if (depth > MAX_DEPTH) {
     return undefined;
   }
   const files: string[] = [];
   for (const name of repo.list(directory) ?? []) {
+    room.left -= 1;
+    if (room.left < 0) {
+      return undefined;
+    }
     const path = `${directory}/${name}`;
     const kind = repo.stat(path)?.kind;
-    const more = kind === 'directory' ? filesUnder(repo, path, room - files.length, depth + 1) : [];
+    const more = kind === 'directory' ? filesUnder(repo, path, room, depth + 1) : [];
     if (more === undefined) {
       return undefined;
     }
     files.push(...(kind === 'file' ? [path] : more));
-    if (files.length > room) {
-      return undefined;
-    }
   }
   return files;
 };
@@ -50,7 +55,7 @@ export const findMoved = (repo: Repo, roots: readonly string[]): FindMoved => {
   const walked = new Map<string, readonly string[] | undefined>();
   const under = (root: string): readonly string[] | undefined => {
     if (!walked.has(root)) {
-      walked.set(root, repo.stat(root)?.kind === 'directory' ? filesUnder(repo, root, MAX_FILES, 1) : []);
+      walked.set(root, repo.stat(root)?.kind === 'directory' ? filesUnder(repo, root, { left: MAX_ENTRIES }, 1) : []);
     }
     return walked.get(root);
   };

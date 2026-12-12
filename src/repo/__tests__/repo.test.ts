@@ -373,6 +373,10 @@ describe('a broken pointer whose target may have moved', () => {
       'a directory holds more than 2,000 files',
       Object.fromEntries([['test/a.test.ts', test1], ...Array.from({ length: 2000 }, (_, at) => [`test/many/${String(at)}.ts`, ''])]),
     ],
+    [
+      'a directory holds more than 2,000 entries, even with no files among them',
+      Object.fromEntries([['test/a.test.ts', test1], ...Array.from({ length: 2000 }, (_, at) => [`test/empty/${String(at)}/`, ''])]),
+    ],
   ])('suggests nothing when %s', (_, files) => {
     expect(message('file:test/writes.test.ts#"only the sync worker writes"', files)).toBe(
       `file:test/writes.test.ts#"only the sync worker writes" isn't in the repo; fix the path, or add "(new)" if it's planned`,
