@@ -20,7 +20,7 @@ const SECTIONS: ReadonlyMap<string, readonly [Letter, SectionName]> = new Map(
 );
 
 /** A sub-line key, in its usual form. */
-export type Key = 'because' | 'held-by' | 'paths' | 'superseded-by' | 'resolved-by' | 'budget';
+export type Key = 'because' | 'held-by' | 'paths' | 'superseded-by' | 'resolved-by' | 'budget' | 'asked' | 'owner';
 
 // Each key by its usual form, and `path` and `budgets` too, read as `paths` and `budget`.
 const KEYS: ReadonlyMap<string, Key> = new Map<string, Key>([
@@ -32,6 +32,8 @@ const KEYS: ReadonlyMap<string, Key> = new Map<string, Key>([
   ['resolved-by', 'resolved-by'],
   ['budget', 'budget'],
   ['budgets', 'budget'],
+  ['asked', 'asked'],
+  ['owner', 'owner'],
 ]);
 
 // The items each key goes on, and how a message names them. `because` goes on any item.
@@ -42,6 +44,8 @@ const ALLOWED: Readonly<Record<Key, readonly [readonly SectionName[], string] | 
   'superseded-by': [['decisions'], 'Decisions'],
   'resolved-by': [['questions', 'ideas'], 'Questions and Ideas'],
   budget: [['decisions'], 'Decisions'],
+  asked: [['questions'], 'Questions'],
+  owner: [['questions'], 'Questions'],
 };
 
 /** The letter and its section, if `text` is an item letter in any case. */

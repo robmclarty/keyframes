@@ -37,8 +37,11 @@ export const readClaim = (written: string): { readonly text: string; readonly pl
  * it's marked `varied`, while backticks around the path aren't, since they keep markdown from
  * reading a path's underscores as emphasis.
  */
-export const readPath = (written: string): ReadPath | { readonly problem: string } => {
-  const path = unticked(written.trim());
+export const readPath = (written: string): ReadPath | { readonly problem: string } =>
+  readLiteralPath(unticked(written.trim()));
+
+/** Normalize path segments while keeping spaces and backticks in a literal filename. */
+export const readLiteralPath = (path: string): ReadPath | { readonly problem: string } => {
   if (path.startsWith('/') || DRIVE.test(path)) {
     return { problem: ABSOLUTE };
   }

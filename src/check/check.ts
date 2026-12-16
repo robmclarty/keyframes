@@ -50,10 +50,12 @@ const reportItem = ({ item, links }: Entry): ReportItem => ({
   text: item.text,
   because: valueOf(item, 'because'),
   paths: links.paths?.map(({ path, result }) => ({ path, result })),
-  heldBy: links.heldBy?.map(({ pointer, result }) => ({ pointer, result })),
+  heldBy: links.heldBy?.map(({ pointer, result, path }) => ({ pointer, result, ...(path === undefined ? {} : { path }) })),
   status: links.status,
   supersededBy: referenceOf(item, 'superseded-by'),
   resolvedBy: referenceOf(item, 'resolved-by'),
+  asked: valueOf(item, 'asked'),
+  owner: valueOf(item, 'owner'),
 });
 
 /**

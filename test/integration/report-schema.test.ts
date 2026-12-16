@@ -45,6 +45,12 @@ const EVERY_FIELD = [
   '## Questions',
   '- **Q1 (merging)**: How do edits merge?',
   '  - resolved-by: D2',
+  '- **Q2 (date)**: When?',
+  '  - asked: 2026-12-09',
+  '  - owner: Sync team',
+  '- **Q3 (invalid)**: How?',
+  '  - asked: 1900-02-29',
+  '  - owner:',
   '## Ideas',
   '- **I1 (viewer)**: A web viewer.',
   '  - resolved-by: not a decision',
@@ -100,7 +106,7 @@ describe('the schema', () => {
     const spec = readFileSync(new URL('docs/prototype.md', REPO), 'utf8');
     const table = spec.slice(spec.indexOf('### Findings'), spec.indexOf('### The report'));
     const codes = [...table.matchAll(/^\| `([a-z-]+)` \| (?:error|warning|note) \|/gm)].map((match) => match[1]);
-    expect(codes).toHaveLength(28);
+    expect(codes).toHaveLength(30);
     expect(SCHEMA.$defs?.['finding']?.properties?.['code']?.enum).toEqual(codes);
   });
 });

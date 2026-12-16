@@ -75,3 +75,33 @@ test('context for paths', () => {
   expect(context.parts).toMatchObject([{ id: 'M1', paths: [{ path: 'src/scoring/', result: 'planned' }] }]);
   expect(stdout).not.toContain('on-the-phone');
 });
+
+test('context switches compose on a plan with errors, with diagnostics kept separate', () => {
+  const dir = join(root, 'broken');
+  mkdirSync(dir);
+  writeFileSync(join(dir, 'keyframes.md'), [
+    '## Intent',
+    'Score a game.',
+    '## Constraints',
+    '- **C1 (scores)**: Scores stay local.',
+    '  - held-by: file:src/save.ts',
+    '## Decisions',
+    '- **D1 (phone)**: Use the phone.',
+    '  - because: pocket-sized.',
+  ].join('\r\n'));
+  const keyframes = (...args: string[]) => runBin(root, dir, 'context', ...args);
+  const stderr = 'keyframes.md has 1 error; run keyframes check to see it\n';
+  expect(keyframes('--brief', 'src/', '--matches', '--decisions')).toMatchObject({
+    status: 0,
+    stderr,
+    stdout: '## Constraints\n\n- **C1 (scores)**: Scores stay local.\n\n## Decisions\n\n- **D1 (phone)**: Use the phone.\n\n## Paths\n\n- src/: none · constraints: C1\n',
+  });
+  const full = keyframes('--decisions', '--json', '--matches', 'src/');
+  expect(full).toMatchObject({ status: 0, stderr });
+  expect(JSON.parse(full.stdout)).toMatchObject({
+    items: [{ id: 'C1' }, { id: 'D1', because: 'pocket-sized.' }],
+    paths: [{ path: 'src/', parts: [], constraints: ['C1'] }],
+    errors: 1,
+  });
+  expect(keyframes('--brief', '--json')).toMatchObject({ status: 2, stdout: '' });
+});

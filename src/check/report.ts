@@ -25,6 +25,11 @@ export type SectionCount = {
   readonly name: SectionName;
   readonly items: number;
   readonly breakdown: readonly (readonly [string, number])[];
+  /** Linked items that also list review, for the text summary only. */
+  readonly alsoReview?: number;
+  /** Present together when at least one open Question has a valid date. */
+  readonly dated?: number;
+  readonly earliest?: string;
 };
 
 /** An item as the report carries it: its ID, slug and keys in their usual form, and what it resolved to. */
@@ -36,12 +41,14 @@ export type ReportItem = {
   readonly text: string;
   readonly because: string | undefined;
   readonly paths: readonly { readonly path: string; readonly result: Result }[] | undefined;
-  readonly heldBy: readonly { readonly pointer: string; readonly result: Result }[] | undefined;
+  readonly heldBy: readonly { readonly pointer: string; readonly result: Result; readonly path?: string }[] | undefined;
   /** On Constraints and Scenarios, and on a Decision that has a held-by. */
   readonly status: Status | undefined;
   /** The ID it names in its usual form, or the value as written when it names none. */
   readonly supersededBy: string | undefined;
   readonly resolvedBy: string | undefined;
+  readonly asked: string | undefined;
+  readonly owner: string | undefined;
 };
 
 /** What `check` found in a plan: its counts, its items, and its findings in report order. */

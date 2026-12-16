@@ -89,7 +89,7 @@ describe('paths that escape the root', () => {
   });
 
   test('a pointer or path that resolves outside the root is bad-pointer', () => {
-    const { findings } = resolve(
+    const { links, findings } = resolve(
       diskRepo(root),
       '## Map',
       '- **M1 (out)**: Somewhere else.',
@@ -98,6 +98,7 @@ describe('paths that escape the root', () => {
       '- **C1 (inside)**: Stays inside.',
       '  - held-by: file:leak.ts, file:alias.ts, file:out/secret.ts#"secret"',
     );
+    expect(links[1]?.heldBy?.map(({ path }) => path)).toEqual([undefined, 'alias.ts', undefined]);
     expect(findings.map(({ line, code, message }) => [line, code, message])).toEqual([
       [3, 'bad-pointer', 'out/ resolves outside the repo; paths stay inside it, relative to its root'],
       [6, 'bad-pointer', 'file:leak.ts resolves outside the repo; paths stay inside it, relative to its root'],

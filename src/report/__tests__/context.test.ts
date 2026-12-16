@@ -72,6 +72,49 @@ describe('the context text', () => {
       ['## Paths', '', '- src/: M1 (api), M2', '- docs/: none', ''].join('\n'),
     );
   });
+
+  test('brief preserves all prose and path matches while dropping sub-lines', () => {
+    const text = [
+      '## Constraints',
+      '- **C2**: Keep',
+      '  both lines.',
+      '  - held-by: file:public/index (new)',
+      '- **C1 (site)**: Site.',
+      '  - held-by: file:public/links (new)',
+      '## Decisions',
+      '- **D1 (held)**: A choice',
+      '  across lines.',
+      '  - because: a reason.',
+      '  - held-by: review',
+      '## Map',
+      '- **M1 (site)**: Site.',
+      '  - paths: public/ (new)',
+    ].join('\n');
+    const report = check({ name: 'keyframes.md', text }, memoryRepo({}));
+    const selected = selectContext(report, ['public/', 'docs/'], { matches: true, decisions: true });
+    if ('problem' in selected) {
+      throw new Error(selected.problem);
+    }
+    expect(renderContextText(selected)).toContain('  across lines.\n  - because: a reason.\n  - held-by: review\n');
+    expect(renderContextText(selected, true)).toBe([
+      '## Constraints',
+      '',
+      '- **C2**: Keep',
+      '  both lines.',
+      '- **C1 (site)**: Site.',
+      '',
+      '## Decisions',
+      '',
+      '- **D1 (held)**: A choice',
+      '  across lines.',
+      '',
+      '## Paths',
+      '',
+      '- public/: M1 (site) · constraints: C2, C1',
+      '- docs/: none · constraints: none',
+      '',
+    ].join('\n'));
+  });
 });
 
 describe('the context JSON', () => {

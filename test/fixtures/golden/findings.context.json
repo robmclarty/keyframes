@@ -74,7 +74,8 @@
       "held_by": [
         {
           "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "test/writes.test.ts"
         }
       ],
       "status": "linked"
@@ -105,7 +106,8 @@
       "held_by": [
         {
           "pointer": "file:test/sync/writes.test.ts#\"only the sync worker writes\"",
-          "result": "broken"
+          "result": "broken",
+          "path": "test/sync/writes.test.ts"
         }
       ],
       "status": "broken"
@@ -119,7 +121,8 @@
       "held_by": [
         {
           "pointer": "file:src/api/handler.ts",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "src/api/handler.ts"
         }
       ],
       "status": "linked"
@@ -133,7 +136,8 @@
       "held_by": [
         {
           "pointer": "file:test/writes.test.ts#\"batches writes\"",
-          "result": "planned"
+          "result": "planned",
+          "path": "test/writes.test.ts"
         }
       ],
       "status": "planned"
@@ -240,6 +244,6 @@
       ]
     }
   ],
-  "errors": 12,
+  "errors": 14,
   "warnings": 14
 }

@@ -61,6 +61,15 @@ const breakdown = (name: SectionName, entries: readonly Entry[]): (readonly [str
   }
 };
 
+/** Only open Questions contribute dates. Fixed-width dates sort in calendar order. */
+const questionDates = (entries: readonly Entry[]): Pick<SectionCount, 'dated' | 'earliest'> => {
+  const dates = entries
+    .filter(({ item }) => !has(item, 'resolved-by'))
+    .flatMap(({ item }) => item.subLines.find((sub) => sub.key === 'asked')?.value ?? []);
+  const earliest = dates.toSorted()[0];
+  return earliest === undefined ? {} : { dated: dates.length, earliest };
+};
+
 /**
  * Counts the itemized sections the plan has: each one with a heading, or with an item whose letter
  * is its own, wherever that item sits.
@@ -71,7 +80,18 @@ export const countSections = (
 ): SectionCount[] =>
   ORDER.flatMap((name) => {
     const mine = entries.filter((entry) => entry.item.section === name);
-    return mine.length === 0 && !headings.includes(name)
-      ? []
-      : [{ name, items: mine.length, breakdown: breakdown(name, mine) }];
+    if (mine.length === 0 && !headings.includes(name)) {
+      return [];
+    }
+    const dates = name === 'questions' ? questionDates(mine) : {};
+    const mixed = mine.filter(({ links }) =>
+      links.status === 'linked' && links.heldBy?.some(({ result }) => result === 'review'),
+    ).length;
+    return [{
+      name,
+      items: mine.length,
+      breakdown: breakdown(name, mine),
+      ...(mixed === 0 ? {} : { alsoReview: mixed }),
+      ...dates,
+    }];
   });

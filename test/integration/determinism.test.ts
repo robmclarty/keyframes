@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,10 @@ const COPY = join(ELSEWHERE, 'copy');
 const START = process.cwd();
 
 cpSync(TREE, COPY, { recursive: true });
+for (const file of ['keyframes.md', 'test/writes.test.ts']) {
+  const path = join(COPY, file);
+  writeFileSync(path, readFileSync(path, 'utf8').replaceAll(/\r?\n/g, '\r\n'));
+}
 
 afterAll(() => {
   process.chdir(START);
@@ -75,7 +79,12 @@ const contextFrom = (cwd: string, ...args: string[]): Buffer => {
 describe('the context, text and JSON, run from the tree and from a copy of it elsewhere, is', () => {
   // context reads the working directory as the root, so the copy is the other working directory.
   test('context byte-identical', () => {
-    for (const args of [['src/', './src//api/handler.ts', 'docs/'], ['src/', 'docs/', '--json']]) {
+    for (const args of [
+      ['src/', './src//api/handler.ts', 'docs/'],
+      ['src/', 'docs/', '--json'],
+      ['test/', '--brief', '--decisions', '--matches'],
+      ['test/', '--decisions', '--matches', '--json'],
+    ]) {
       const inTree = contextFrom(TREE, ...args);
       expect(inTree.length).toBeGreaterThan(0);
       expect(contextFrom(COPY, ...args).equals(inTree)).toBe(true);

@@ -26,7 +26,8 @@
       "held_by": [
         {
           "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "test/writes.test.ts"
         }
       ],
       "status": "linked"
@@ -40,7 +41,8 @@
       "held_by": [
         {
           "pointer": "file:test/logs.test.ts",
-          "result": "planned"
+          "result": "planned",
+          "path": "test/logs.test.ts"
         }
       ],
       "status": "planned"
@@ -76,7 +78,8 @@
       "held_by": [
         {
           "pointer": "file:test/offline.test.ts#\"edits made offline sync on reconnect\"",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "test/offline.test.ts"
         },
         {
           "pointer": "review",

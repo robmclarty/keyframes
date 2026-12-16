@@ -16,6 +16,8 @@ export const itemJson = (item: Report['items'][number]): Readonly<Record<string,
   status: item.status,
   superseded_by: item.supersededBy,
   resolved_by: item.resolvedBy,
+  asked: item.asked,
+  owner: item.owner,
 });
 
 /**
@@ -28,7 +30,10 @@ export const renderJson = (report: Report): string => {
     plan: report.plan,
     intent: report.intent,
     sections: Object.fromEntries(
-      report.sections.map(({ name, items, breakdown }) => [name, { items, ...Object.fromEntries(breakdown) }]),
+      report.sections.map(({ name, items, breakdown, dated, earliest }) => [
+        name,
+        { items, ...Object.fromEntries(breakdown), dated, earliest },
+      ]),
     ),
     words: { count: report.words.count, budget: report.words.budget },
     adjusted_budgets: report.adjustedBudgets.map(({ name, budget, default: base, source, decision, overrides }) => ({

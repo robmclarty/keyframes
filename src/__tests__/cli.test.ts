@@ -47,7 +47,9 @@ describe('help', () => {
     expect(stderr).toBe('');
     expect(stdout).toContain('keyframes init [dir]');
     expect(stdout).toContain('keyframes check [dir] [--json] [--strict]');
-    expect(stdout).toContain('keyframes context [path…] [--json]');
+    expect(stdout).toContain('keyframes context [path…] [--brief] [--decisions] [--matches] [--json]');
+    expect(stdout).toContain('keyframes cite <file…>');
+    expect(stdout).toContain('keyframes cite --stdin');
     expect(stdout).toContain('keyframes --help | --version');
     expect(stdout).toContain('2  a usage or read problem, or an unexpected error');
   });
@@ -71,6 +73,10 @@ describe('usage problems exit 2, say what is wrong, and show the usage', () => {
     ['keyframes check --jsn', 'unknown flag "--jsn"'],
     ['keyframes init --json', "init doesn't take --json"],
     ['keyframes check a b', 'check takes one directory, not 2'],
+    ['keyframes context --brief --json', 'context takes either --brief or --json'],
+    ['keyframes context --brief=yes', '--brief takes no value'],
+    ['keyframes context --matches=yes', '--matches takes no value'],
+    ['keyframes context --decisions=no', '--decisions takes no value'],
     ['keyframes context --strict', "context doesn't take --strict"],
     ['keyframes context --budget=map:8', "context doesn't take --budget"],
     ['keyframes check --budget', '--budget takes a value, as in --budget=map:8'],
@@ -282,7 +288,7 @@ describe('an unexpected error prints one line and exits 2', () => {
 
 /** What init prints once it has written `plan`: one line saying where the snippet goes, then the snippet. */
 const wrote = (plan: string): string =>
-  `Wrote ${plan}. Paste this into the file your agents already read, such as AGENTS.md or CLAUDE.md:\n\n${SNIPPET}`;
+  `Wrote ${plan}. For session hooks and temporary budgets, see https://github.com/robmclarty/keyframes/blob/main/docs/getting-started.md\nPaste this into the file your agents already read, such as AGENTS.md or CLAUDE.md:\n\n${SNIPPET}`;
 
 describe('init writes a starter plan only where there is none', () => {
   test('keyframes init blank writes the template, titled blank, and prints the snippet; check then exits 0 with only no-intent', () => {

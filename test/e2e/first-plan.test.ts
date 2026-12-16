@@ -63,7 +63,7 @@ test('first plan', () => {
 
   const init = keyframes('init');
   expect(init).toMatchObject({ status: 0, stderr: '' });
-  expect(init.stdout).toMatch(/^Wrote keyframes\.md\. Paste this into the file your agents already read/);
+  expect(init.stdout).toMatch(/^Wrote keyframes\.md\. For session hooks .*getting-started\.md\nPaste this into the file your agents already read/);
   expect(readdirSync(dir)).toEqual(['keyframes.md']);
 
   const plan = WRITTEN.reduce((text, [heading, lines]) => writeUnder(text, heading, lines), readFileSync(path, 'utf8'));
@@ -76,7 +76,7 @@ test('first plan', () => {
       'intent        yes',
       'principles    1',
       'map           0 parts',
-      'constraints   1 · 1 review',
+      'constraints   1 · 1 review only',
       'scenarios     0',
       'decisions     1 · 1 active',
       'taste         0',

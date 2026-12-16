@@ -7,7 +7,7 @@ covers everything to do with agents.
 
 ## What keyframes does
 
-keyframes is two things: a file and a check.
+Start with a file and a check.
 
 - **`keyframes.md`** is one short markdown file at the root of your repo. People use it to write
   down the intent behind the project: why it exists, what must always hold, what's been decided
@@ -24,14 +24,16 @@ plan has lost track of the repo, so it stays worth reading.
 | `check` verifies | `check` doesn't |
 | --- | --- |
 | The file's structure: sections, items, IDs, slugs and sub-lines | Run your tests, or say whether they pass |
-| Every citation names an item that exists, by its current slug | Judge whether the prose is true, clear or wise |
+| Every citation in the plan names an item that exists, by its current slug | Judge whether the prose is true, clear or wise |
 | Every file a `held-by:` line points at exists, and holds the text it quotes | Compare the code with the intent |
 | Every Map path exists, as the file or directory it claims, in exact case | Notice code that no Map part claims |
 | The plan stays within its budgets | Write, fetch or start anything |
 
-So when the report says a constraint is `linked`, it means its pointers resolve: the file is
-there, with the quoted text in it. It never means the constraint is enforced. Your tests and your
-review do that, and keyframes tells you when the plan has lost track of them.
+“With resolved file pointers” means the files and any quoted text exist. When all file
+pointers resolve and an item also lists `review`, the summary counts that item once and
+adds “also needs review” in parentheses. “Review only” means a person checks
+the whole item. Only your runner knows what ran. [Match paths to jobs](agents.md#for-harness-authors)
+using the JSON report.
 
 keyframes isn't a spec for every feature, a project tracker, a code generator or a judge of prose.
 Tasks, tickets and feature specs belong elsewhere. The plan holds what stays true while they come
@@ -47,8 +49,10 @@ npx @robmclarty/keyframes --help
 
 The rest of this page writes `keyframes` for short. If you haven't installed it, type
 `npx @robmclarty/keyframes` in its place. To pin the version a repo uses, so that everyone and CI
-get the same answer from the same files, add `@robmclarty/keyframes` as a dev dependency and run
-it through your package manager.
+get the same answer from the same files, add `@robmclarty/keyframes` as an exact dev dependency and
+commit your lockfile. For the hook and gate examples below, pick a build whose `--help`
+lists `cite` and `context --brief`. Check your local installation from the repo root with
+`node ./node_modules/@robmclarty/keyframes/bin/keyframes.js --help`.
 
 ## Start the file
 
@@ -61,7 +65,8 @@ keyframes init
 section is there, each with a note and an example inside an HTML comment, so none of it counts
 yet. It never overwrites a plan that's already there.
 
-Then it prints a short snippet for your agents. You'll paste it in when you
+Then it points to this guide for [session hooks](#start-each-session-with-the-rules) and
+[temporary budgets](#give-a-young-plan-room). It prints a short snippet to paste when you
 [tell your agents](#tell-your-agents), and [agents.md](agents.md) carries it too.
 
 Run `keyframes check`. On the fresh file it finds one thing: a `no-intent` warning, because
@@ -117,13 +122,18 @@ agent, would get wrong without being told. In most projects that's:
 ## Questions
 
 - **Q1 (merging)**: How should two edits to the same line merge?
+  - asked: 2026-12-09
+  - owner: Sync team
 ```
 
 - **The ID**, `C1`, is the section's letter and a number. Never reuse a number, even after you
   delete its item, so an old citation can't land on a new item.
 - **The slug**, `one-writer`, is a short name in lowercase words joined by hyphens.
 - **Sub-lines** sit two spaces in, written `- key: value`. `because:` goes on any item, and
-  [format.md](format.md#items) lists the other four.
+  [format.md](format.md#items) lists the rest.
+- **Questions** can have a date, an owner, both or neither. `asked:` takes a calendar
+  date in `YYYY-MM-DD` form. `owner:` takes a name or other text. The report shows the
+  earliest recorded date among open Questions. It never checks today's date.
 - **A citation** is an ID and slug in brackets, `[C1 (one-writer)]`. Cite items anywhere in the
   plan, and in commit messages and summaries. Rename a slug, and `check` lists every citation in
   the plan that still uses the old one.
@@ -233,6 +243,8 @@ wiki or a publishing tool.
 ## Questions
 
 - **Q1 (merging)**: How should two edits to the same line merge?
+  - asked: 2026-12-09
+  - owner: Sync team
 ```
 
 `keyframes check` prints:
@@ -242,10 +254,10 @@ keyframes.md
 
 intent        yes
 map           2 parts · 2 paths
-constraints   3 · 1 linked · 1 planned · 1 review
+constraints   3 · 1 with resolved file pointers · 1 planned · 1 review only
 decisions     1 · 1 active
-questions     1 · 1 open
-words         183 of 2000
+questions     1 · 1 open · 1 dated · earliest 2026-12-09
+words         190 of 2000
 
 no findings
 ```
@@ -276,7 +288,7 @@ It asks an agent to:
 - stop and ask before it crosses a Constraint, and leave Decisions, Questions and Ideas for
   people to change, settle or take up;
 - cite the items it relied on, in its summary or commit message;
-- propose changes to `keyframes.md` rather than make them;
+- propose plan changes for approval, except to fix pointers to targets it moves or renames;
 - run `keyframes check` after it changes anything the plan points at.
 
 The snippet is guidance, and an agent can ignore it. Citations are how you see it working:
@@ -289,6 +301,36 @@ Writes still go only through the sync worker, per [C1 (one-writer)].
 
 If an agent's work touches a constraint and its summary cites nothing, check that the snippet is
 in a file that agent actually reads.
+
+### Start each session with the rules
+
+Cite the plan in agent instructions so you have one copy of each rule to maintain.
+To give agents the rules directly, [pin the local CLI](#before-you-start) and launch
+from the repo root. Merge this entry once into the project's `.codex/hooks.json` for
+[Codex](https://developers.openai.com/codex/hooks) or `.claude/settings.json` for
+[Claude Code](https://code.claude.com/docs/en/hooks). Review and approve the hook in
+your harness. `init` leaves installation to you.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{
+      "matcher": "startup",
+      "hooks": [{
+        "type": "command",
+        "command": "node ./node_modules/@robmclarty/keyframes/bin/keyframes.js context --brief --decisions"
+      }]
+    }]
+  }
+}
+```
+
+Both harnesses add the command's stdout to a new session. Leave stderr separate for
+diagnostics. Run the command by hand, then start a fresh session. Before the agent
+reads files, have it quote the injected items and compare them with stdout. In the
+example above each item starts one bullet. D1 also cites C1 in its prose. Keep the
+instruction to read the full plan for reasons, open Questions and omitted sections. See the
+[agent guide](agents.md#at-session-start) for more options.
 
 ## Keep it in step
 
@@ -308,6 +350,28 @@ can tell you when it has lost track of the repo.
 
   Pin the version there, as [Before you start](#before-you-start) says, so CI and your machine
   give the same answer.
+
+### Check citations outside the plan
+
+From the root, name only files whose citations refer to this plan. For the example above,
+you might put `[C1 (one-writer)]` in a test comment and check it alongside agent instructions.
+
+```sh
+keyframes check --strict && keyframes cite AGENTS.md test/writes.test.ts
+```
+
+A `commit-msg` hook can check the proposed message from the root with the pinned local CLI.
+
+```sh
+node ./node_modules/@robmclarty/keyframes/bin/keyframes.js cite --stdin < "$1"
+```
+
+`cite` reads raw text, including code and examples. Keep fixtures and other plans out
+of the input list. For mixed text, pass only the relevant part on stdin. Each input
+must be UTF-8 text without NUL, at most 1 MiB. A clean run is silent and exits 0.
+Findings go to stdout and exit 1. An input problem goes to stderr and exits 2,
+with no partial findings. See [agent citations](agents.md#checking-agent-citations)
+for how to review suggestions.
 
 ### When check finds something
 
@@ -358,8 +422,8 @@ change to the plan, and a person makes it.
 - **Replace a decision** by adding the new one and marking the old one `superseded-by: D2`. Keep
   the old one, so citations to it still resolve.
 - **Settle a question or an idea** by recording a decision, and marking it `resolved-by: D3`.
-- **Rename a slug** on the item, then run `check`. It lists every citation that still uses the
-  old name.
+- **Rename a slug** on the item, then run `check` for citations in the plan and
+  [`cite`](#check-citations-outside-the-plan) for selected files.
 
 The longer history, of how decisions changed and the debates behind them, belongs in a log
 outside the plan, since the plan holds what's in force. [format.md](format.md#changing-the-plan)
@@ -389,6 +453,54 @@ You don't have to write it all at once. Good places to look:
   them, and the corrections you've made in review more than once.
 - **Decisions**: the choices people keep asking about.
 - **Questions**: the arguments that are still open.
+
+### Give a young plan room
+
+While gathering existing rules, record a temporary increase and when someone will
+review it. At that point, remove repeats, split out any independent parts and
+supersede the Decision if the extra room is no longer needed.
+
+<!-- check: no-intent -->
+
+```markdown
+## Decisions
+
+- **D6 (initial-budget)**: Allow 2,500 words while we collect the existing rules.
+  - because: At the first release we can prune repeats and decide what needs its own plan.
+  - budget: words 2500
+```
+
+### See the word limit coming
+
+A runner can give notice from 90% through the limit without adding a warning to
+`--strict`. Save this as `gate.mjs` and run `node gate.mjs` from the root with the
+pinned CLI installed. The one check supplies both the report and the exit code.
+
+```js
+import { spawn } from 'node:child_process';
+
+const cli = './node_modules/@robmclarty/keyframes/bin/keyframes.js';
+const args = [cli, 'check', '--strict', '--json', ...process.argv.slice(2)];
+const check = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] });
+let report = '';
+check.stdout.setEncoding('utf8').on('data', chunk => { report += chunk; });
+check.on('error', error => console.error(error.message));
+check.on('close', code => {
+  process.exitCode = code === 0 || code === 1 ? code : 2;
+  if (!report) return;
+  process.stdout.write(report);
+  const { count, budget } = JSON.parse(report).words;
+  if (10 * count >= 9 * budget && count <= budget) {
+    console.error(`${budget - count} words left`);
+  }
+});
+```
+
+At the default 2,000 words, stderr shows `200 words left` at 1,800, `10 words left`
+at 1,990 and `0 words left` at 2,000. At 1,799 there's no notice. At 2,001 the
+usual `over-budget` warning fails the strict check. Other failures still count,
+including exit 2 with no report. The same calculation uses a plan's limit or a
+one-run override such as `node gate.mjs --budget=words:2100`.
 
 ### When it outgrows one file
 

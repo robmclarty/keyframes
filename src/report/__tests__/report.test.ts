@@ -32,7 +32,7 @@ describe('the text report', () => {
         '',
         'intent        yes',
         'map           1 part · 1 path',
-        'constraints   1 · 1 review',
+        'constraints   1 · 1 review only',
         'taste         0',
         'words         27 of 2000',
         '',
@@ -40,6 +40,33 @@ describe('the text report', () => {
         '',
       ].join('\n'),
     );
+  });
+
+  test('counts linked items needing review once, apart from planned, broken and review-only items', () => {
+    const text = renderText(report([
+      '## Constraints',
+      '- **C1 (mixed)**: Mixed.',
+      '  - held-by: review, file:a, review',
+      '- **C2 (built)**: Built.',
+      '  - held-by: file:a (new), review',
+      '- **C3 (planned)**: Planned.',
+      '  - held-by: review, file:a, file:b (new)',
+      '- **C4 (broken)**: Broken.',
+      '  - held-by: review, file:a, file:b',
+      '- **C5 (human)**: Human.',
+      '  - held-by: review',
+      '## Decisions',
+      '- **D1 (old)**: Old.',
+      '  - superseded-by: D2',
+      '  - held-by: review, file:a',
+      '- **D2 (new)**: New.',
+      '  - held-by: review, file:a',
+      '- **D3 (other)**: Other.',
+    ], { a: '' }));
+    expect(text.split('\n').slice(3, 5)).toEqual([
+      'constraints   5 · 2 with resolved file pointers (2 also need review) · 1 planned · 1 review only · 1 broken',
+      'decisions     3 · 2 active · 1 superseded · 1 with resolved file pointers (1 also needs review)',
+    ]);
   });
 
   test('a plan with nothing in it still says whether it has an intent, and its words', () => {

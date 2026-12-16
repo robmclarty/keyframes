@@ -3,10 +3,22 @@ import { finding, type Finding, type Line } from '../scan/index.js';
 import { slugMismatch, type Lookup } from './lookup.js';
 
 // An ID in square brackets, with or without a slug in parentheses, at any spacing.
-const CITATION = /\[([ \t]*)([A-Za-z])(\d+)(?:([ \t]*)\(([^()[\]]*)\))?([ \t]*)\]/g;
+export const CITATION = /\[([ \t]*)([A-Za-z])(\d+)(?:([ \t]*)\(([^()[\]]*)\))?([ \t]*)\]/g;
+
+/** Reads one bracketed match, distinguishing a bare ID from an unreadable slug. */
+export const readCitation = (match: RegExpExecArray) => {
+  const [written, open = '', letter = '', digits = '', beforeSlug, slugText, close = ''] = match;
+  const id = readId(letter, digits);
+  if (id === undefined) {
+    return undefined;
+  }
+  const slug = slugText === undefined ? undefined : readSlug(slugText);
+  const spaced = open !== '' || beforeSlug !== ' ' || slugText !== slugText?.trim() || close !== '';
+  return { written, id, slug, spaced, bareId: slugText === undefined };
+};
 
 /** A citation's usual form, such as `[C3 (one-writer)]`. */
-const usual = (item: Item): string => `[${item.id} (${item.slug ?? ''})]`;
+export const usual = (item: Item): string => `[${item.id} (${item.slug ?? ''})]`;
 
 /**
  * What a bracketed ID with no slug finds. It's a citation only while its item exists, so a link
@@ -22,14 +34,14 @@ const bare = (written: string, item: Item | undefined, notes: readonly string[])
 
 /** What one citation on line `line` finds: an error, a note for each variant it uses, or nothing. */
 const citation = (match: RegExpExecArray, line: number, items: Lookup): Finding[] => {
-  const [written, open = '', letter = '', digits = '', beforeSlug, slugText, close = ''] = match;
-  const id = readId(letter, digits);
-  if (id === undefined) {
+  const read = readCitation(match);
+  if (read === undefined) {
     return [];
   }
+  const { written, id, slug, spaced, bareId } = read;
   const item = items.get(id.id);
   const note = (message: string): Finding => finding('alternate-form', line, message);
-  if (slugText === undefined) {
+  if (bareId) {
     return bare(written, item, id.notes).map(note);
   }
   if (item === undefined) {
@@ -39,12 +51,9 @@ const citation = (match: RegExpExecArray, line: number, items: Lookup): Finding[
   if (item.slug === undefined) {
     return [];
   }
-  const slug = readSlug(slugText);
   if (slug?.slug !== item.slug) {
     return [slugMismatch(written, item, line)];
   }
-  const spaced =
-    open !== '' || beforeSlug !== ' ' || slugText !== slugText.trim() || close !== '';
   const spacing = spaced ? [`"${written}" reads fine; the usual form is ${usual(item)}`] : [];
   return [...id.notes, ...slug.notes, ...spacing].map(note);
 };

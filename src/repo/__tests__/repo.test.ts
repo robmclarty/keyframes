@@ -60,6 +60,32 @@ const paths = (value: string) => {
 };
 
 describe('file pointers', () => {
+  test('keeps the declared path through normalization and failed lookups, including a suggested move', () => {
+    const { links, findings } = resolve(held([
+      'review',
+      '`file:./src//api/handler.ts`',
+      'file:src/api/Handler.ts',
+      'file:src/old/handler.ts',
+      'file:src/later.ts (new)',
+      'file:big.log#"y"',
+      'file:test/writes.test.ts#"missing"',
+      'file:test/writes.test.ts#unquoted',
+      'file:../outside.ts',
+    ].join(', ')));
+    expect(findings.some(({ message }) => message.includes('but src/api/handler.ts is'))).toBe(true);
+    expect(links[0]?.heldBy?.map(({ path }) => path)).toEqual([
+      undefined,
+      'src/api/handler.ts',
+      'src/api/Handler.ts',
+      'src/old/handler.ts',
+      'src/later.ts',
+      'big.log',
+      'test/writes.test.ts',
+      undefined,
+      undefined,
+    ]);
+  });
+
   test.each([
     ['found', 'file:src/api/handler.ts', 'resolved', 'linked', []],
     ['missing', 'file:src/api/gone.ts', 'broken', 'broken', ['broken-pointer']],

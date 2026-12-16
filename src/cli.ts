@@ -1,7 +1,8 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, readSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { check, exitCode, findPlan, readBudgets, type BudgetOverrides, type Report } from './check/index.js';
+import { checkCitations, MAX_CITATION_BYTES } from './cite/index.js';
 import { selectContext } from './context/index.js';
 import { init, SNIPPET } from './init/index.js';
 import { KEYFRAMES } from './name.js';
@@ -14,7 +15,7 @@ export type Io = {
   readonly stderr: (text: string) => void;
 };
 
-type Command = 'init' | 'check' | 'context';
+type Command = 'init' | 'check' | 'context' | 'cite';
 
 /** What a command line asks for, once it's understood. */
 type Request =
@@ -24,7 +25,7 @@ type Request =
   | {
       readonly kind: 'command';
       readonly command: Command;
-      /** The directory `init` and `check` take, or the paths `context` takes, as written. */
+      /** The directory `init` and `check` take, or the paths `context` and `cite` take, as written. */
       readonly args: readonly string[];
       readonly flags: ReadonlySet<string>;
       /** The budgets the --budget flags set, each flag applied in order, over the plan's and the defaults. */
@@ -35,7 +36,8 @@ type Request =
 const FLAGS: Readonly<Record<Command, readonly string[]>> = {
   init: [],
   check: ['--json', '--strict', '--budget'],
-  context: ['--json'],
+  context: ['--json', '--brief', '--decisions', '--matches'],
+  cite: ['--stdin'],
 };
 
 const KNOWN_FLAGS: ReadonlySet<string> = new Set(Object.values(FLAGS).flat());
@@ -51,7 +53,10 @@ const USAGE = `Usage:
   keyframes init [dir]                        write a starter keyframes.md; refuse if one exists
   keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
                                               check the plan against itself and the repo
-  keyframes context [path…] [--json]          print the items that apply to the paths
+  keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
+                                              print standing items and Map parts
+  keyframes cite <file…>                      check full citations in selected files
+  keyframes cite --stdin                      check full citations in standard input
   keyframes --help | --version
 `;
 
@@ -61,20 +66,21 @@ ${USAGE}
 dir is the repo root. It defaults to the working directory. A plan adjusts a budget with a line
 on a Decision, as in "- budget: map 8", and check and context both read it. --budget adjusts one
 for a single run, over the plan's, as in --budget=map:8,words:2500; the budgets are words, item,
-principles, map, constraints, scenarios, decisions, taste, questions and ideas. context always
-takes the working directory as the root, and its paths are relative to it.
+principles, map, constraints, scenarios, decisions, taste, questions and ideas.
+
+context and cite take paths relative to the working directory, the repo root.
+context --brief omits sub-lines and cannot combine with --json. --decisions includes active
+Decisions. --matches lists Constraints pointing at or below each path.
+cite reads UTF-8 text up to 1 MiB per input. Use ./ before a filename starting with a dash.
 
 Exit codes:
   0  no errors; context exits 0 whatever the plan's findings
-  1  errors, or any warning under --strict
+  1  errors, any warning under --strict, or invalid external citations
   2  a usage or read problem, or an unexpected error
 `;
 
 /** Whether `name` is one of the commands. */
 const isCommand = (name: string): name is Command => Object.hasOwn(FLAGS, name);
-
-/** A request that stops at a usage problem. */
-const usage = (problem: string): Request => ({ kind: 'usage', problem });
 
 /**
  * The budgets the --budget flags set, applied in command-line order so a later flag wins, or
@@ -110,7 +116,14 @@ const parse = (argv: readonly string[]): Request => {
     return { kind: 'version' };
   }
   const flags = argv.filter((arg) => arg.startsWith('-'));
-  const [command, ...dirs] = argv.filter((arg) => !arg.startsWith('-'));
+  const [command, ...args] = argv.filter((arg) => !arg.startsWith('-'));
+  // Citation callers expect exactly one diagnostic line, even for usage errors.
+  const usage = (problem: string): Request => ({
+    kind: 'usage',
+    problem: command === 'cite'
+      ? `${oneLine(problem)}. Use cite <file…> or cite --stdin.\n`
+      : `${problem}\n\n${USAGE}`,
+  });
   const unknown = flags.find((flag) => !KNOWN_FLAGS.has(flagName(flag)));
   if (unknown !== undefined) {
     return usage(`unknown flag "${unknown}"`);
@@ -134,15 +147,23 @@ const parse = (argv: readonly string[]): Request => {
   if ('problem' in budgets) {
     return usage(`--budget: ${budgets.problem}`);
   }
-  if (command === 'context') {
-    const unread = dirs.map((path) => ({ path, read: readPath(path) })).find(({ read }) => 'problem' in read);
+  if (command === 'cite') {
+    const stdin = flags.includes('--stdin');
+    if (flags.length > 1 || (stdin && args.length > 0) || (!stdin && args.length === 0)) {
+      return usage('choose one or more files or a single --stdin');
+    }
+  } else if (command === 'context') {
+    if (flags.includes('--brief') && flags.includes('--json')) {
+      return usage('context takes either --brief or --json');
+    }
+    const unread = args.map((path) => ({ path, read: readPath(path) })).find(({ read }) => 'problem' in read);
     if (unread !== undefined && 'problem' in unread.read) {
       return usage(`"${unread.path}" ${unread.read.problem}`);
     }
-  } else if (dirs.length > 1) {
-    return usage(`${command} takes one directory, not ${String(dirs.length)}`);
+  } else if (args.length > 1) {
+    return usage(`${command} takes one directory, not ${String(args.length)}`);
   }
-  return { kind: 'command', command, args: dirs, flags: new Set(flags), budgets: budgets.budgets };
+  return { kind: 'command', command, args, flags: new Set(flags), budgets: budgets.budgets };
 };
 
 /** The version in this package's package.json, one level above this file in src/ and dist/. */
@@ -193,6 +214,40 @@ const errorLine = ({ plan, errors }: Report): string =>
     ? ''
     : `${plan} has ${String(errors)} ${errors === 1 ? 'error' : 'errors'}; run keyframes check to see ${errors === 1 ? 'it' : 'them'}\n`;
 
+/** Reads no further than the first excess byte, even if the writer keeps the pipe open. */
+const readStdin = (): Uint8Array => {
+  const bytes = new Uint8Array(MAX_CITATION_BYTES + 1);
+  let used = 0;
+  while (used < bytes.length) {
+    const count = readSync(0, bytes, used, bytes.length - used, null);
+    if (count === 0) {
+      break;
+    }
+    used += count;
+  }
+  return bytes.subarray(0, used);
+};
+
+/** Checks only the selected text, writing findings once every input has been read successfully. */
+const runCite = (root: string, files: readonly string[], io: Io): number => {
+  const repo = diskRepo(root);
+  const found = findPlan(repo);
+  if ('problem' in found) {
+    io.stderr(`${KEYFRAMES}: ${found.problem}. Check the root plan and run keyframes check.\n`);
+    return 2;
+  }
+  const result = checkCitations(found.plan.text, repo, files.length === 0 ? readStdin : files);
+  if ('problem' in result) {
+    io.stderr(`${KEYFRAMES}: ${oneLine(result.problem)}\n`);
+    return 2;
+  }
+  if (result.output === '') {
+    return 0;
+  }
+  io.stdout(result.output);
+  return 1;
+};
+
 /**
  * Prints the items in the plan in `root` that apply to `paths`, and each path's Map parts. A plan
  * with findings still prints and exits 0, with one stderr line when it has errors. A plan that
@@ -206,12 +261,15 @@ const runContext = (root: string, paths: readonly string[], flags: ReadonlySet<s
     return 2;
   }
   const report = check(found.plan, repo);
-  const context = selectContext(report, paths);
+  const context = selectContext(report, paths, {
+    decisions: flags.has('--decisions'),
+    matches: flags.has('--matches'),
+  });
   if ('problem' in context) {
     io.stderr(`${KEYFRAMES}: ${context.problem}\n\n${USAGE}`);
     return 2;
   }
-  io.stdout(flags.has('--json') ? renderContextJson(context) : renderContextText(context));
+  io.stdout(flags.has('--json') ? renderContextJson(context) : renderContextText(context, flags.has('--brief')));
   const line = errorLine(report);
   if (line !== '') {
     io.stderr(line);
@@ -231,20 +289,22 @@ const runInit = (root: string, dir: string | undefined, io: Io): number => {
   }
   const plan = dir === undefined ? result.written : join(dir, result.written);
   io.stdout(
-    `Wrote ${plan}. Paste this into the file your agents already read, such as AGENTS.md or CLAUDE.md:\n\n${SNIPPET}`,
+    `Wrote ${plan}. For session hooks and temporary budgets, see https://github.com/robmclarty/keyframes/blob/main/docs/getting-started.md\nPaste this into the file your agents already read, such as AGENTS.md or CLAUDE.md:\n\n${SNIPPET}`,
   );
   return 0;
 };
 
 /** Runs a command in the root it names, once that root is found. */
 const runCommand = (request: Extract<Request, { kind: 'command' }>, io: Io): number => {
-  const dir = request.command === 'context' ? undefined : request.args[0];
+  const dir = request.command === 'init' || request.command === 'check' ? request.args[0] : undefined;
   const found = rootOf(dir);
   if ('problem' in found) {
     io.stderr(`${KEYFRAMES}: ${found.problem}\n`);
     return 2;
   }
   switch (request.command) {
+    case 'cite':
+      return runCite(found.root, request.args, io);
     case 'check':
       return runCheck(found.root, request.flags, request.budgets, io);
     case 'context':
@@ -265,7 +325,7 @@ const dispatch = (argv: readonly string[], io: Io): number => {
       io.stdout(`${packageVersion()}\n`);
       return 0;
     case 'usage':
-      io.stderr(`${KEYFRAMES}: ${request.problem}\n\n${USAGE}`);
+      io.stderr(`${KEYFRAMES}: ${request.problem}`);
       return 2;
     default:
       return runCommand(request, io);
@@ -274,7 +334,7 @@ const dispatch = (argv: readonly string[], io: Io): number => {
 
 /** An unexpected error's message on one line, so the CLI's report of it is one line too. */
 const oneLine = (error: unknown): string => {
-  const message = (error instanceof Error ? error.message : String(error)).replaceAll(/\s*\n\s*/g, ' ').trim();
+  const message = (error instanceof Error ? error.message : String(error)).replaceAll(/\s*[\r\n]\s*/g, ' ').trim();
   return message === '' ? 'an unexpected error' : message;
 };
 
@@ -282,8 +342,8 @@ const oneLine = (error: unknown): string => {
  * Runs the keyframes CLI on `argv`, without the node and script paths, and returns its exit code.
  *
  * It never exits the process or touches stdout itself, so tests can call it directly. An unexpected
- * error prints one line, `keyframes: <message>`, and exits 2, since 1 must only ever mean the plan
- * has errors, and 2 already means no verdict was reached.
+ * error prints one line, `keyframes: <message>`, and exits 2, since 1 means the command
+ * found problems, and 2 already means no verdict was reached.
  */
 export const run = (argv: readonly string[], io: Io): number => {
   try {

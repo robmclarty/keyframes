@@ -4,14 +4,18 @@ import { readPath } from '../repo/index.js';
 /** An item as the report carries it. */
 type ReportItem = Report['items'][number];
 
-/** A path given to `context`, in its usual form, and the IDs of the Map parts it meets, in Map order. */
-type PathParts = { readonly path: string; readonly parts: readonly string[] };
+/** A normalized path, the Map parts it meets and, on request, the Constraints pointing into it. */
+type PathParts = {
+  readonly path: string;
+  readonly parts: readonly string[];
+  readonly constraints?: readonly string[];
+};
 
 /** What `context` prints: the items that apply, each path's parts, the parts met, and the findings counted. */
 export type Context = {
   /** The plan's name in the root, as the root spells it. */
   readonly plan: string;
-  /** Principles, Constraints, Scenarios and Taste, in that order, each section in line order. */
+  /** Standing items in section order, optionally including active Decisions before Taste. */
   readonly items: readonly ReportItem[];
   /** One entry for each path, in the order given, a repeat listed once where it first appears. */
   readonly paths: readonly PathParts[];
@@ -22,7 +26,7 @@ export type Context = {
 };
 
 // The sections that print, in the format's order.
-const PRINTED = ['principles', 'constraints', 'scenarios', 'taste'] as const;
+const PRINTED = ['principles', 'constraints', 'scenarios', 'decisions', 'taste'] as const;
 
 /** A path in its usual form without a trailing `/`, or undefined when it can't be read. */
 const bare = (written: string): string | undefined => {
@@ -30,15 +34,26 @@ const bare = (written: string): string | undefined => {
   return 'problem' in read ? undefined : read.path;
 };
 
-/** Whether two paths, compared without a trailing `/`, are the same or one is inside the other. */
-const meets = (one: string, other: string): boolean =>
-  one === other || one.startsWith(`${other}/`) || other.startsWith(`${one}/`);
+/** Whether a declared path is the given path or lies below it at a slash boundary. */
+const atOrBelow = (declared: string, path: string): boolean =>
+  declared === path || declared.startsWith(`${path}/`);
+
+/** Constraint IDs in plan order, once per ID, including planned and broken file pointers. */
+const matches = (items: readonly ReportItem[], path: string): string[] => {
+  const ids = new Set<string>();
+  for (const item of items) {
+    if (item.section === 'constraints' && item.heldBy?.some((p) => p.path !== undefined && atOrBelow(p.path, path))) {
+      ids.add(item.id);
+    }
+  }
+  return [...ids];
+};
 
 /** Whether some path a Map part lists meets `path`. A part path that can't be read meets nothing. */
 const partMeets = (part: ReportItem, path: string): boolean =>
   (part.paths ?? []).some((each) => {
     const claimed = bare(each.path);
-    return claimed !== undefined && meets(claimed, path);
+    return claimed !== undefined && (atOrBelow(claimed, path) || atOrBelow(path, claimed));
   });
 
 /**
@@ -64,13 +79,15 @@ const readPaths = (
 };
 
 /**
- * Selects from a report what applies to some paths: every Principle, Constraint, Scenario and Taste
- * item, in the format's order whatever order the plan writes them, and for each path the Map parts
- * it meets. A part meets a path when one of its `paths:` is the same path, or one is inside the
- * other, compared without a trailing `/`, as path-overlap compares them. A plan with findings
- * still yields its items. A path that can't be read is a problem, as a Map path's would be.
+ * Selects all standing items and, on request, active Decisions. A path meets a Map part in
+ * either direction. A Constraint matches only when it points at or below that path. A plan
+ * with findings still yields its items. A path that can't be read is a problem.
  */
-export const selectContext = (report: Report, written: readonly string[]): Context | { readonly problem: string } => {
+export const selectContext = (
+  report: Report,
+  written: readonly string[],
+  options: { readonly decisions?: boolean; readonly matches?: boolean } = {},
+): Context | { readonly problem: string } => {
   const read = readPaths(written);
   if ('problem' in read) {
     return read;
@@ -79,12 +96,15 @@ export const selectContext = (report: Report, written: readonly string[]): Conte
   const meetings = read.paths.map(({ shown, path }) => ({
     path: shown,
     parts: map.filter((part) => partMeets(part, path)),
+    ...(options.matches ? { constraints: matches(report.items, path) } : {}),
   }));
   const met = new Set(meetings.flatMap((each) => each.parts));
   return {
     plan: report.plan,
-    items: PRINTED.flatMap((section) => report.items.filter((item) => item.section === section)),
-    paths: meetings.map(({ path, parts }) => ({ path, parts: parts.map((part) => part.id) })),
+    items: PRINTED.flatMap((section) => report.items.filter((item) =>
+      item.section === section && (section !== 'decisions' || (options.decisions && item.supersededBy === undefined)),
+    )),
+    paths: meetings.map(({ path, parts, ...extra }) => ({ path, parts: parts.map((part) => part.id), ...extra })),
     parts: map.filter((part) => met.has(part)),
     errors: report.errors,
     warnings: report.warnings,

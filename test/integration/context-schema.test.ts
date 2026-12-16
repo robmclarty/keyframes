@@ -60,6 +60,34 @@ describe('the context JSON validates against schema/context.schema.json', () => 
   test('a context on an empty plan, with no paths', () => {
     expect(validate(contextOf([], []), SCHEMA)).toEqual([]);
   });
+
+  test('active Decisions have the report shape and matched IDs follow Map parts', () => {
+    const text = [
+      ...EVERY_FIELD,
+      '## Decisions',
+      '- **D1 (held)**: Keep tests.',
+      '  - because: they catch regressions.',
+      '  - held-by: file:test/writes.test.ts',
+    ].join('\n');
+    const report = check({ name: 'keyframes.md', text }, memoryRepo(FILES));
+    const selected = selectContext(report, ['test/', 'docs/'], { decisions: true, matches: true });
+    if ('problem' in selected) {
+      throw new Error(selected.problem);
+    }
+    const data = JSON.parse(renderContextJson(selected)) as { items: object[]; paths: object[] };
+    expect(validate(data, SCHEMA)).toEqual([]);
+    expect(data.items.at(-2)).toEqual({
+      id: 'D1', slug: 'held', section: 'decisions', line: EVERY_FIELD.length + 2, text: 'Keep tests.',
+      because: 'they catch regressions.',
+      held_by: [{ pointer: 'file:test/writes.test.ts', result: 'resolved', path: 'test/writes.test.ts' }],
+      status: 'linked',
+    });
+    expect(Object.keys(data.paths[0] ?? {})).toEqual(['path', 'parts', 'constraints']);
+    expect(data.paths).toEqual([
+      { path: 'test/', parts: [], constraints: ['C1', 'C2'] },
+      { path: 'docs/', parts: [], constraints: [] },
+    ]);
+  });
 });
 
 describe('the validator fails what breaks the context schema', () => {
@@ -75,6 +103,13 @@ describe('the validator fails what breaks the context schema', () => {
         context['paths'] = [{ path: 'src/', parts: ['C1'] }];
       },
       "$.paths[0].parts[0] doesn't match",
+    ],
+    [
+      'a matched item that is not a Constraint',
+      (context) => {
+        context['paths'] = [{ path: 'src/', parts: [], constraints: ['D1'] }];
+      },
+      "$.paths[0].constraints[0] doesn't match",
     ],
     [
       'an item in another form',

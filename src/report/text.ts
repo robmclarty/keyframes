@@ -18,15 +18,32 @@ const plural = (count: number, one: string, many: string): string =>
 /** A row of the counts: its label, padded to the column, then its value. */
 const row = (label: string, value: string): string => `${label.padEnd(LABEL)}${value}`;
 
+/** Only linked items can also need review, however many review entries each one lists. */
+const linkedCount = (count: number, mixed = 0): string => {
+  const suffix = mixed === 0 ? '' : ` (${plural(mixed, 'also needs review', 'also need review')})`;
+  return `${String(count)} with resolved file pointers${suffix}`;
+};
+
 /**
  * A section's row: its count, then each part of its breakdown that isn't zero. A Map counts parts
  * and paths, so they're named; every other count is its section's items.
  */
-const sectionRow = ({ name, items, breakdown }: SectionCount): string => {
+const sectionRow = ({ name, items, breakdown, alsoReview, dated, earliest }: SectionCount): string => {
   const lead = name === 'map' ? plural(items, 'part', 'parts') : String(items);
   const rest = breakdown
     .filter(([, count]) => count > 0)
-    .map(([label, count]) => (label === 'paths' ? plural(count, 'path', 'paths') : `${String(count)} ${label}`));
+    .map(([label, count]) => {
+      if (label === 'paths') {
+        return plural(count, 'path', 'paths');
+      }
+      if (label === 'linked') {
+        return linkedCount(count, alsoReview);
+      }
+      return `${String(count)} ${label === 'review' ? 'review only' : label}`;
+    });
+  if (dated !== undefined && earliest !== undefined) {
+    rest.push(`${String(dated)} dated`, `earliest ${earliest}`);
+  }
   return row(name, [lead, ...rest].join(' · '));
 };
 

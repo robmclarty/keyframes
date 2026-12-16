@@ -106,7 +106,7 @@ describe('keyframes check, run by the bin', () => {
 });
 
 describe('the package', () => {
-  test('ships schema/report.schema.json', () => {
+  test('ships both JSON schemas', () => {
     const pack = spawnSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
       cwd: REPO,
       encoding: 'utf8',
@@ -114,6 +114,8 @@ describe('the package', () => {
     });
     expect(pack.status).toBe(0);
     const [manifest] = JSON.parse(pack.stdout) as [{ files: { path: string }[] }];
-    expect(manifest.files.map(({ path }) => path)).toContain('schema/report.schema.json');
+    const files = manifest.files.map(({ path }) => path);
+    expect(files).toContain('schema/report.schema.json');
+    expect(files).toContain('schema/context.schema.json');
   });
 });

@@ -39,10 +39,15 @@
     },
     "taste": {
       "items": 3
+    },
+    "questions": {
+      "items": 1,
+      "open": 1,
+      "resolved": 0
     }
   },
   "words": {
-    "count": 418,
+    "count": 433,
     "budget": 2000
   },
   "adjusted_budgets": [
@@ -159,7 +164,8 @@
       "held_by": [
         {
           "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "test/writes.test.ts"
         }
       ],
       "status": "linked"
@@ -190,7 +196,8 @@
       "held_by": [
         {
           "pointer": "file:test/sync/writes.test.ts#\"only the sync worker writes\"",
-          "result": "broken"
+          "result": "broken",
+          "path": "test/sync/writes.test.ts"
         }
       ],
       "status": "broken"
@@ -204,7 +211,8 @@
       "held_by": [
         {
           "pointer": "file:src/api/handler.ts",
-          "result": "resolved"
+          "result": "resolved",
+          "path": "src/api/handler.ts"
         }
       ],
       "status": "linked"
@@ -218,7 +226,8 @@
       "held_by": [
         {
           "pointer": "file:test/writes.test.ts#\"batches writes\"",
-          "result": "planned"
+          "result": "planned",
+          "path": "test/writes.test.ts"
         }
       ],
       "status": "planned"
@@ -303,6 +312,13 @@
       "section": "taste",
       "line": 75,
       "text": "Never cheerful."
+    },
+    {
+      "id": "Q1",
+      "slug": "age",
+      "section": "questions",
+      "line": 79,
+      "text": "When should a note expire?"
     }
   ],
   "findings": [
@@ -394,7 +410,7 @@
       "line": 48,
       "severity": "warning",
       "code": "unknown-key",
-      "message": "\"why:\" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget"
+      "message": "\"why:\" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by, budget, asked and owner"
     },
     {
       "line": 52,
@@ -457,7 +473,19 @@
       "message": "\"## Taste\" repeats the section from line 65; merge them under one \"## Taste\""
     },
     {
-      "line": 77,
+      "line": 80,
+      "severity": "error",
+      "code": "bad-asked",
+      "message": "\"asked:\" needs a calendar date in YYYY-MM-DD form, as in 2026-12-09"
+    },
+    {
+      "line": 81,
+      "severity": "error",
+      "code": "bad-owner",
+      "message": "\"owner:\" is empty; name a person or team, or remove the line"
+    },
+    {
+      "line": 83,
       "severity": "warning",
       "code": "unclosed-fence",
       "message": "\"```text\" opens a fence that never closes, so the rest of the file reads as code; end it with a line of ```"
@@ -493,7 +521,7 @@
       "message": "\"principles=8\" reads fine; the usual form is \"principles 8\""
     }
   ],
-  "errors": 12,
+  "errors": 14,
   "warnings": 14,
   "notes": 5
 }

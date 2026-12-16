@@ -12,6 +12,7 @@ const HEADINGS: Readonly<Record<string, string>> = {
   principles: 'Principles',
   constraints: 'Constraints',
   scenarios: 'Scenarios',
+  decisions: 'Decisions',
   taste: 'Taste',
 };
 
@@ -22,10 +23,14 @@ const indented = (text: string, indent: string): string => text.split('\n').join
 const named = (item: Item): string => (item.slug === undefined ? item.id : `${item.id} (${item.slug})`);
 
 /** An item and the sub-lines it has, in their usual form; a planned pointer keeps its `(new)`. */
-const itemLines = (item: Item): string[] => {
+const itemLines = (item: Item, brief: boolean): string[] => {
+  const lead = `- **${named(item)}**: ${indented(item.text, '  ')}`;
+  if (brief) {
+    return [lead];
+  }
   const pointers = item.heldBy?.map(({ pointer, result }) => (result === 'planned' ? `${pointer} (new)` : pointer));
   return [
-    `- **${named(item)}**: ${indented(item.text, '  ')}`,
+    lead,
     ...(item.because === undefined ? [] : [`  - because: ${indented(item.because, '    ')}`]),
     ...(pointers === undefined ? [] : [`  - held-by: ${pointers.join(', ')}`]),
   ];
@@ -37,15 +42,17 @@ const itemLines = (item: Item): string[] => {
  * line for each naming the parts it meets, or `none`. A plan with no such items and no paths
  * prints nothing at all.
  */
-export const renderContextText = (context: Context): string => {
+export const renderContextText = (context: Context, brief = false): string => {
   const sections = Object.entries(HEADINGS).flatMap(([section, heading]) => {
     const items = context.items.filter((item) => item.section === section);
-    return items.length === 0 ? [] : [[`## ${heading}`, '', ...items.flatMap(itemLines)].join('\n')];
+    return items.length === 0 ? [] : [[`## ${heading}`, '', ...items.flatMap((item) => itemLines(item, brief))].join('\n')];
   });
   const parts = new Map(context.parts.map((part) => [part.id, named(part)]));
-  const paths = context.paths.map(
-    ({ path, parts: met }) => `- ${path}: ${met.length === 0 ? 'none' : met.map((id) => parts.get(id) ?? id).join(', ')}`,
-  );
+  const paths = context.paths.map(({ path, parts: met, constraints }) => {
+    const names = met.map((id) => parts.get(id) ?? id).join(', ') || 'none';
+    const extra = constraints === undefined ? '' : ` · constraints: ${constraints.join(', ') || 'none'}`;
+    return `- ${path}: ${names}${extra}`;
+  });
   const all = [...sections, ...(paths.length === 0 ? [] : [['## Paths', '', ...paths].join('\n')])];
   return all.length === 0 ? '' : `${all.join('\n\n')}\n`;
 };
@@ -60,7 +67,7 @@ export const renderContextJson = (context: Context): string => {
     schema_version: SCHEMA_VERSION,
     plan: context.plan,
     items: context.items.map(itemJson),
-    paths: context.paths.map(({ path, parts }) => ({ path, parts })),
+    paths: context.paths,
     parts: context.parts.map(itemJson),
     errors: context.errors,
     warnings: context.warnings,

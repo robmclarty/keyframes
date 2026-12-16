@@ -10,8 +10,13 @@ export type Result = 'resolved' | 'planned' | 'broken' | 'review';
 /** What the pointers of a Constraint, a Scenario or a held Decision add up to. */
 export type Status = 'linked' | 'planned' | 'review' | 'unlinked' | 'broken';
 
-/** A pointer in its usual form, the line it's on, and what it resolved to. */
-export type PointerLink = { readonly pointer: string; readonly line: number; readonly result: Result };
+/** A pointer in its usual form, what it resolved to, and its declared path when usable. */
+export type PointerLink = {
+  readonly pointer: string;
+  readonly line: number;
+  readonly result: Result;
+  readonly path?: string;
+};
 
 /** A sub-line of an item, as `readItems` reads it. */
 type SubLine = Item['subLines'][number];
@@ -152,39 +157,40 @@ const resolveFile = (
   repo: Repo,
   line: number,
   find: FindMoved,
-): readonly [Result, readonly Finding[]] => {
+): readonly [PointerLink, readonly Finding[]] => {
   const name = usual(pointer);
   const stat = repo.stat(pointer.path);
   if (stat?.kind === 'outside') {
-    return ['broken', [finding('bad-pointer', line, `${name} ${OUTSIDE}`)]];
+    return [{ pointer: name, line, result: 'broken' }, [finding('bad-pointer', line, `${name} ${OUTSIDE}`)]];
   }
+  const fileLink = (result: Result): PointerLink => ({ pointer: name, line, result, path: pointer.path });
   const missing = stat?.kind !== 'file';
   if (!missing && pointer.text !== undefined && stat.size > MAX_SIZE) {
     return [
-      'broken',
+      fileLink('broken'),
       [finding('file-too-large', line, `${name} points at a file over 1 MiB, so its text isn't searched; point at a smaller file`)],
     ];
   }
   const found = !missing && (pointer.text === undefined || contains(repo, pointer.path, pointer.text));
   if (pointer.planned) {
     if (found) {
-      return ['resolved', [finding('built-not-new', line, `${name} resolves now; drop "(new)"`)]];
+      return [fileLink('resolved'), [finding('built-not-new', line, `${name} resolves now; drop "(new)"`)]];
     }
     return [
-      'planned',
+      fileLink('planned'),
       missing
         ? []
         : [finding('planned-text-missing', line, `${name} is planned, but its file exists without that text: a typo?`)],
     ];
   }
   if (found) {
-    return ['resolved', []];
+    return [fileLink('resolved'), []];
   }
   const why =
     stat?.kind === 'directory'
       ? 'is a directory; a pointer names a file'
       : whyBroken(pointer, missing, movedTo(pointer, repo, find));
-  return ['broken', [finding('broken-pointer', line, `${name} ${why}`)]];
+  return [fileLink('broken'), [finding('broken-pointer', line, `${name} ${why}`)]];
 };
 
 /** What one pointer, as written on `line`, resolves to, and what it finds. */
@@ -205,11 +211,11 @@ const resolvePointer = (
       [finding('bad-pointer', line, `"${shownAs}" ${pointer.problem}`)],
     ];
   }
-  const [result, findings] = resolveFile(pointer, repo, line, find);
+  const [link, findings] = resolveFile(pointer, repo, line, find);
   const note = pointer.varied
-    ? [finding('alternate-form', line, pathNote(pointer.written, usual(pointer)))]
+    ? [finding('alternate-form', line, pathNote(pointer.written, link.pointer))]
     : [];
-  return [{ pointer: usual(pointer), line, result }, [...findings, ...note]];
+  return [link, [...findings, ...note]];
 };
 
 /** An item's status, from what its pointers resolved to; with no held-by it's unlinked. */

@@ -74,5 +74,11 @@
 
 - **T3 (calm)**: Never cheerful.
 
+## Questions
+
+- **Q1 (age)**: When should a note expire?
+  - asked: 1900-02-29
+  - owner:
+
 ```text
 an unclosed fence

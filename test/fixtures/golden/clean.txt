@@ -3,9 +3,9 @@ keyframes.md
 intent        yes
 principles    2
 map           3 parts · 3 paths · 1 planned
-constraints   4 · 1 linked · 1 planned · 1 review · 1 unlinked
-scenarios     1 · 1 linked
-decisions     4 · 3 active · 1 superseded · 1 linked
+constraints   4 · 1 with resolved file pointers · 1 planned · 1 review only · 1 unlinked
+scenarios     1 · 1 with resolved file pointers (1 also needs review)
+decisions     4 · 3 active · 1 superseded · 1 with resolved file pointers
 taste         1
 questions     2 · 1 open · 1 resolved
 ideas         1 · 1 open

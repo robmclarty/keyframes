@@ -478,7 +478,7 @@ describe('sub-line findings', () => {
       ['Only one writer.', []],
     ]);
     expect(message(...lines)).toBe(
-      `"why:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget`,
+      `"why:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by, budget, asked and owner`,
     );
   });
 
@@ -488,10 +488,25 @@ describe('sub-line findings', () => {
     ['superseded-by', '## Questions', '- **Q1 (sharing)**: Share?', 'Decisions'],
     ['resolved-by', '## Taste', '- **T1 (calm)**: Calm.', 'Questions and Ideas'],
     ['budget', '## Principles', '- **P1 (calm)**: Calm.', 'Decisions'],
+    ['asked', '## Ideas', '- **I1 (dark)**: Dark mode.', 'Questions'],
+    ['owner', '## Constraints', '- **C1 (offline)**: Works offline.', 'Questions'],
   ])('key-not-allowed drops %s on an item it does not go on', (key, heading, item, place) => {
     const lines = [heading, item, `  - ${key}: D1`, '    more'];
     expect(read(...lines).items.map(({ subLines }) => subLines)).toEqual([[]]);
     expect(message(...lines)).toBe(`"${key}:" goes only on ${place}, so it isn't read on ${item.slice(4, 6)}`);
+  });
+
+  test('metadata keys ignore case, while ordinary nested prose stays in the item', () => {
+    const result = read(
+      '## Constraints',
+      '- **C1 (contact)**: Report problems.',
+      '  - Owner: Jo',
+      '    or Kim',
+      '  - Asked: 2000-01-01',
+      '  - Contact the owner at the front desk.',
+    );
+    expect(result.findings.map(({ code }) => code)).toEqual(['key-not-allowed', 'key-not-allowed']);
+    expect(result.items[0]?.text).toBe('Report problems.\n- Contact the owner at the front desk.');
   });
 
   test('because goes on any item', () => {

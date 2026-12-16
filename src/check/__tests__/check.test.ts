@@ -155,6 +155,7 @@ describe('counts', () => {
       ],
       { 'a.ts': '' },
     );
+    expect(sections[1]?.alsoReview).toBe(1);
     expect(sections.map(({ name, items, breakdown }) => [name, items, breakdown.map(([, count]) => count)])).toEqual([
       ['constraints', 5, [1, 1, 1, 1, 1]],
       ['scenarios', 1, [1, 0, 0, 0, 0]],
@@ -242,7 +243,7 @@ describe('items', () => {
         text: 'Only the sync worker writes.',
         because: 'two writers\ndisagreed.',
         heldBy: [
-          { pointer: 'file:test/w.ts#"one writer"', result: 'resolved' },
+          { pointer: 'file:test/w.ts#"one writer"', result: 'resolved', path: 'test/w.ts' },
           { pointer: 'review', result: 'review' },
         ],
         status: 'linked',

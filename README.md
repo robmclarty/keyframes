@@ -29,7 +29,7 @@ agents cite, and a short snippet in `AGENTS.md` points agents to it.
 | **Scenarios** | The journeys the system must support |
 | **Decisions** | Choices made, and why |
 | **Taste** | How it should look, read and feel |
-| **Questions** | Questions that still need an answer |
+| **Questions** | Questions that still need an answer, optionally dated and assigned |
 | **Ideas** | Things worth considering someday |
 
 Intent is prose. Everything else is a list of short items, each with an ID and a slug that other
@@ -43,21 +43,23 @@ items cite, as in `[C3 (one-writer)]`:
 
 ## How it works
 
-- **People own it.** An agent may draft an edit while a person approves it, but nothing edits the
-  file unattended.
+- **People own it.** Start with `keyframes init`. An agent can propose edits and a person
+  decides what the plan says.
 - **Agents read it.** A short snippet in `AGENTS.md`, or whatever file your agents read, tells
   them to read the plan before changing code, to stop before crossing a constraint, to leave
   questions and ideas to people, and to cite the items they relied on.
-- **`keyframes check` keeps it honest.** It checks the file's structure, that every citation names
-  a real item, and that every file the plan points at exists. It runs nothing, judges no prose and
-  writes nothing, and it gives the same answer on every machine. It claims only what it checked: a
-  pointer *resolves*; it's never *enforced*.
-- **`keyframes context` hands a harness its slice.** Beside `init`, which writes a starter plan,
-  and `check`, it takes the paths a task touches and prints the plan's principles, constraints,
-  scenarios and taste, with the Map parts each path meets, as markdown or as JSON, so a harness
-  building an agent's context asks keyframes rather than parsing the file.
+- **`keyframes check`** checks structure, citations inside the plan and pointers into the repo.
+  A resolved file pointer means the file and any quoted text exist. Your runner knows which
+  tests ran. Use `check --json` to match pointer paths to its jobs.
+- **`keyframes cite`** checks full citations in [files you choose](docs/getting-started.md#check-citations-outside-the-plan)
+  or on stdin, including comments and commit messages.
+- **`keyframes context`** prints Principles, Constraints, Scenarios and Taste with the Map
+  parts each path meets. Try `keyframes context --brief --decisions` in a
+  [session hook](docs/agents.md#at-session-start) or `keyframes context --matches src/` to see
+  which Constraints point into `src/`.
 
-When `check` finds something, a person decides what's wrong: the plan, the code or the check.
+Only `init` writes a file. The other commands read local inputs and give the same answer
+on every machine. When `check` finds something, a person decides what needs to change.
 
 ```text
              write · refine                    read
@@ -72,8 +74,7 @@ When `check` finds something, a person decides what's wrong: the plan, the code 
 
 ## Status
 
-The prototype is built and closed. Its pilots were stopped before they ran, so what comes after
-it waits until using it in projects shows what's needed.
+The prototype is built and closed. Work since then draws on experience using plans in projects.
 
 - [`docs/getting-started.md`](docs/getting-started.md) walks through a first plan: writing it,
   pointing it at the repo, telling your agents and keeping it in step.

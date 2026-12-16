@@ -57,7 +57,7 @@ keyframes.md
 intent        yes
 principles    1
 map           1 part · 1 path
-constraints   1 · 1 linked
+constraints   1 · 1 with resolved file pointers
 decisions     1 · 1 active
 questions     1 · 1 open
 words         143 of 2000
@@ -131,7 +131,7 @@ An item is a bullet at the start of a line, under its section:
 - **The text** follows the colon. Indented lines below it that aren't bullets carry it on. The
   item ends at the next line that starts at the left margin.
 - **Sub-lines** are bullets indented two spaces under the item, written `- key: value`. Indented
-  lines below one carry its value on. There are six keys, and each appears at most once on an
+  lines below one carry its value on. There are eight keys, and each appears at most once on an
   item:
 
 | Key | Goes on | What it holds |
@@ -142,9 +142,36 @@ An item is a bullet at the start of a line, under its section:
 | `superseded-by` | Decisions | The ID of the decision that replaced this one, such as `D9` |
 | `resolved-by` | Questions and Ideas | The ID of the decision that settled it, such as `D9` |
 | `budget` | Decisions | A budget this plan adjusts, and its count: `map 8` ([Budgets](#budgets)) |
+| `asked` | Questions | A Gregorian calendar date in `YYYY-MM-DD` form, such as `2026-12-09` |
+| `owner` | Questions | A name or team in free text, such as `Sync team` |
 
 Paragraphs between items are welcome, and so are other bullets nested under an item: they're part
 of its prose.
+
+### Dating a Question
+
+A Question can have a date, an owner, both or neither. Use ASCII digits for the year
+(0001 through 9999), month and day. Future dates are fine. Owners can span lines.
+
+<!-- check: no-intent -->
+
+```markdown
+## Questions
+
+- **Q1 (merging)**: How should two edits to the same line merge?
+  - asked: 2026-12-09
+  - owner: Sync team
+```
+
+`check` validates both keys even on resolved Questions and leaves invalid values out
+of JSON. Only open Questions with valid dates count toward `dated` and `earliest`,
+the first date among them. Without any such dates, both fields stay absent. Callers
+can use them for reminders. The checker never reads the clock.
+
+If an older plan uses a nested bullet like `- Owner: Jo` or `- Asked: yesterday` as
+prose, run `check` after upgrading. These keys match in any case. Outside Questions
+they warn and the bullet and its continuation disappear from context. Rephrase
+instructions as prose, for example `- Contact Jo at the front desk.`
 
 ### What isn't an item
 
@@ -190,7 +217,7 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
   under a heading of your own. Agents cite items the same way in their summaries and commit
   messages.
 - **A citation must name an item that exists, by its current slug.** Rename a slug and `check`
-  lists every citation still using the old one.
+  lists citations in the plan still using the old one.
 - **Without brackets, an ID is plain text**, so S3, D3.js and the C4 model mean what they always
   meant.
 - **`superseded-by:` and `resolved-by:` take a bare ID**, such as `D2`. It must exist, and be a
@@ -212,6 +239,15 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
 - **Q1 (storage)**: Where should a device keep its notes?
   - resolved-by: D2
 ```
+
+### Citations outside the plan
+
+Run `keyframes cite AGENTS.md test/writes.test.ts` from the root or pass selected text
+to `keyframes cite --stdin`. The command reads full bracketed citations even in code
+and examples. It ignores bare IDs and `[C3]`. It accepts the same variants silently.
+A missing ID with one possible slug match gets a suggestion. Always confirm the
+intended item before changing it. See [the workflows](getting-started.md#check-citations-outside-the-plan)
+and [diagnostics](agents.md#checking-agent-citations).
 
 ## Pointers
 
@@ -260,14 +296,26 @@ Each Constraint and Scenario gets a status from its pointers:
 
 | Status | Meaning | Above |
 | --- | --- | --- |
-| `linked` | Every pointer resolves | C1 |
-| `planned` | Some pointer is `(new)`, and none is broken | C2 |
+| `linked` | At least one file pointer resolves and the rest resolve or say `review` | C1 |
+| `planned` | At least one target is still planned and none is broken | C2 |
 | `review` | Held only by `review` | C3 |
 | `unlinked` | No `held-by:` line | C4 |
 | `broken` | Some pointer doesn't resolve, which is an error | |
 
+The text summary calls linked items `with resolved file pointers`. A suffix such as
+`(1 also needs review)` counts linked items that also list `review`, once each. An item held
+entirely by people reads `review only`. A broken pointer takes precedence over a planned one,
+and both take precedence over these counts. A resolved pointer tells you the target exists.
+Only the runner can tell you which checks ran.
+
 `unlinked` and `review` are counted, not warned, *because* a warning should mean "probably a
 mistake", and most constraints start life without a check.
+
+In both JSON outputs, `held_by` entries for files have a normalized repo-relative
+`path` beside `pointer` and `result`. Missing, planned and oversized targets keep the
+declared path. Review, unparseable and escaping entries omit it. `context --matches test/`
+lists Constraints pointing at or below `test/`, including planned and broken targets
+with usable paths. See [context options](prototype.md#context).
 
 **On a Decision, `held-by:` is optional.** One without it has no status and isn't counted as
 `unlinked`, since most decisions are choices no test can hold. A superseded Decision's `held-by:`
@@ -304,8 +352,8 @@ The format is built for a file that many people edit over a long time.
 - **Replace a decision** by adding the new one and marking the old one `superseded-by: D2`. Keep
   the old one: citations to it still resolve, and the trail of thinking stays.
 - **Settle a question or an idea** by recording a decision and marking it `resolved-by: D3`.
-- **Rename a slug** on the item, then run `keyframes check`: it lists every citation that still
-  uses the old one.
+- **Rename a slug** on the item, then run `keyframes check` for stale citations in the plan.
+  Run [`keyframes cite`](#citations-outside-the-plan) on selected files too.
 - **Agents propose; people decide.** Run `keyframes check` after any edit, from anyone. It reports
   what the edit broke.
 
@@ -405,7 +453,7 @@ that uses it:
 keyframes.md
 
 intent        no
-constraints   2 · 1 linked · 1 unlinked
+constraints   2 · 1 with resolved file pointers · 1 unlinked
 words         33 of 2000
 
 keyframes.md:1  warning  no-intent       there's no "## Intent"; add one that says why this project exists and who it's for
@@ -507,12 +555,14 @@ An error fails a run. A warning fails it only under `--strict`. A note never doe
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
 | `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or one that isn't a decision |
 | `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
+| `bad-asked` | error | A Question's date is empty, invalid or in the wrong form |
+| `bad-owner` | error | A Question's owner is empty |
 | `file-too-large` | error | A pointer's file is over 1 MiB, so its text isn't searched |
 | `no-intent` | warning | There's no Intent section, or it's empty |
 | `not-an-item` | warning | A bullet in a section with items isn't an item, and doesn't start like one |
 | `item-outside-section` | warning | An item sits outside the sections with items, as in Intent or under a heading of your own |
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
-| `unknown-key` | warning | A sub-line's key isn't one of the six |
+| `unknown-key` | warning | A sub-line's key isn't one of the eight |
 | `key-not-allowed` | warning | A key on the wrong kind of item, such as `held-by` on a Principle |
 | `held-by-superseded` | warning | A superseded Decision has a `held-by:`, which isn't read |
 | `missing-because` | warning | A Decision doesn't say why |

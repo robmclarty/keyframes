@@ -35,7 +35,7 @@
         "scenarios": { "$ref": "#/$defs/heldCount" },
         "decisions": { "$ref": "#/$defs/decisionCount" },
         "taste": { "$ref": "#/$defs/plainCount" },
-        "questions": { "$ref": "#/$defs/settledCount" },
+        "questions": { "$ref": "#/$defs/questionCount" },
         "ideas": { "$ref": "#/$defs/settledCount" }
       }
     },
@@ -147,6 +147,17 @@
         "broken": { "$ref": "#/$defs/count" }
       }
     },
+    "questionCount": {
+      "type": "object",
+      "required": ["items", "open", "resolved"],
+      "properties": {
+        "items": { "$ref": "#/$defs/count" },
+        "open": { "$ref": "#/$defs/count" },
+        "resolved": { "$ref": "#/$defs/count" },
+        "dated": { "type": "integer", "minimum": 1 },
+        "earliest": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+      }
+    },
     "settledCount": {
       "type": "object",
       "required": ["items", "open", "resolved"],
@@ -193,7 +204,8 @@
             "required": ["pointer", "result"],
             "properties": {
               "pointer": { "type": "string" },
-              "result": { "$ref": "#/$defs/result" }
+              "result": { "$ref": "#/$defs/result" },
+              "path": { "description": "The normalized repo path declared by a file pointer, when usable.", "type": "string" }
             }
           }
         },
@@ -208,7 +220,9 @@
         "resolved_by": {
           "description": "The decision that settled this question or idea, by its ID, or the value as written when it names none.",
           "type": "string"
-        }
+        },
+        "asked": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "owner": { "type": "string", "pattern": "\\S" }
       }
     },
     "finding": {
@@ -231,6 +245,8 @@
             "broken-path",
             "bad-reference",
             "bad-budget",
+            "bad-asked",
+            "bad-owner",
             "file-too-large",
             "no-intent",
             "not-an-item",

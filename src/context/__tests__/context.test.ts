@@ -12,8 +12,8 @@ const report = (lines: readonly string[], files: Readonly<Record<string, string>
   check({ name: 'keyframes.md', text: md(...lines) }, memoryRepo(files));
 
 /** The context for `paths`, failing the test when a path can't be read. */
-const context = (from: Report, paths: readonly string[] = []): Context => {
-  const selected = selectContext(from, paths);
+const context = (from: Report, paths: readonly string[] = [], options?: Parameters<typeof selectContext>[2]): Context => {
+  const selected = selectContext(from, paths, options);
   if ('problem' in selected) {
     throw new Error(selected.problem);
   }
@@ -63,12 +63,64 @@ describe('selectContext', () => {
     expect(ids(context(report(PLAN, FILES)))).toEqual(['P1', 'C1', 'C2', 'S1', 'T1']);
   });
 
-  test('never prints Decisions, Questions, Ideas or the Map, even when a path meets a part', () => {
+  test('by default skips Decisions, Questions, Ideas and the Map, even when a path meets a part', () => {
     const sections = context(report(PLAN, FILES), ['src/report/']).items.map((item) => item.section);
     expect(sections).not.toContain('decisions');
     expect(sections).not.toContain('questions');
     expect(sections).not.toContain('ideas');
     expect(sections).not.toContain('map');
+  });
+
+  test('includes only active Decisions in plan order, even on a plan with broken references', () => {
+    const from = report([
+      ...PLAN,
+      '## Decisions',
+      '- **D4 (old)**: Old.',
+      '  - superseded-by: D1',
+      '- **D3 (held)**: Held.',
+      '  - held-by: review',
+      '- **D2 (new)**: New.',
+      '- **D5 (broken)**: Broken.',
+      '  - superseded-by: missing',
+    ]);
+    const selected = context(from, [], { decisions: true });
+    expect(ids(selected)).toEqual(['P1', 'C1', 'C2', 'S1', 'D1', 'D3', 'D2', 'T1']);
+    expect(selected.items[5]).toBe(from.items.find((item) => item.id === 'D3'));
+    expect(selected.errors).toBeGreaterThan(0);
+  });
+
+  test('matches only declared Constraint paths at or below the input, once per ID in plan order', () => {
+    const from = report([
+      '## Constraints',
+      '- **C4 (anchors)**: Several anchors.',
+      '  - held-by: file:./src//a#"one", file:src/a#"two", review',
+      '- **C1 (planned)**: Planned.',
+      '  - held-by: file:src/lib/b (new)',
+      '- **C3 (broken)**: Broken.',
+      '  - held-by: file:src/lib/c',
+      '- **C1 (duplicate)**: Duplicate.',
+      '  - held-by: file:src/lib/d',
+      '- **C2 (prefix)**: Prefix.',
+      '  - held-by: file:src2/a, file:src/b#bad, file:../src/out, review',
+      '## Scenarios',
+      '- **S1 (unrelated)**: A scenario.',
+      '  - held-by: file:src/a',
+      '## Decisions',
+      '- **D1 (unrelated)**: A decision.',
+      '  - held-by: file:src/a',
+    ], { 'src/a': 'one two' });
+    const paths = ['./src//', 'src/lib', 'src/', 'src/a', 'src/a/x', 'Src/', 'docs/'];
+    const selected = context(from, paths, { matches: true, decisions: true });
+    expect(selected.paths).toEqual([
+      { path: 'src/', parts: [], constraints: ['C4', 'C1', 'C3'] },
+      { path: 'src/lib', parts: [], constraints: ['C1', 'C3'] },
+      { path: 'src/a', parts: [], constraints: ['C4'] },
+      { path: 'src/a/x', parts: [], constraints: [] },
+      { path: 'Src/', parts: [], constraints: [] },
+      { path: 'docs/', parts: [], constraints: [] },
+    ]);
+    expect(ids(selected)).toEqual(['C4', 'C1', 'C3', 'C1', 'C2', 'S1', 'D1']);
+    expect(context(from, [], { matches: true })).toEqual(context(from));
   });
 
   test('keeps line order within a section', () => {

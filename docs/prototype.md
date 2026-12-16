@@ -41,7 +41,7 @@ spec as the first thing we build. That spec and its design documents are in
 - knowing about any other tool, harness, language or CI system, beyond plain-text snippets;
 - a folder form, a config file, a formatter or auto-fix;
 - parsing Mermaid (a diagram in the Map is a picture);
-- scanning code, commits or PRs for citations;
+- discovering citation inputs by walking the tree or reading commits or PRs;
 - anything that reads git history.
 
 ## What the prototype tests
@@ -148,6 +148,8 @@ In every known section except Intent, an item is a top-level list item, with its
 | `superseded-by` | D | The ID of the decision that replaces this one |
 | `resolved-by` | Q, I | The ID of the decision that settled this question or idea |
 | `budget` | D | Budgets this plan adjusts, each a name and a count, comma-separated: `map 8` |
+| `asked` | Questions | A Gregorian calendar date in `YYYY-MM-DD` form, such as `2026-12-09` |
+| `owner` | Questions | A name or team in free text, such as `Sync team` |
 
 Paragraphs between items are welcome, and so are bullets nested under an item. Other top-level
 bullets in an itemized section are read like this:
@@ -177,6 +179,14 @@ read as either, and prose never fails a run:
 - **A bracketed ID with no slug is a citation only while that ID exists** ([Citations](#citations)),
   so a markdown link such as `[S3]` stays a link.
 
+### Question metadata
+
+A Question may have either, both or neither of `asked:` and `owner:`. Trim values as for
+other sub-lines. A date uses ASCII digits with a year from 0001 through 9999. Future dates
+are valid. An owner has nonempty text and keeps its case and continuation lines. Validate
+resolved Questions too, omit invalid values from the report and apply the usual rules for duplicate
+and misplaced keys. No check consults the clock or looks up people.
+
 ### Citations
 
 - A citation is an ID and its slug in square brackets: `[C3 (one-writer)]`.
@@ -185,7 +195,7 @@ read as either, and prose never fails a run:
 - Outside brackets, an ID is plain text. A bare `C3`, `S3` or `D3` isn't a citation, *because*
   bare IDs collide with ordinary words: Amazon S3, D3.js, the C4 model.
 - A citation must name an existing ID with that item's current slug. When a slug changes, `check`
-  lists every citation still using the old one.
+  lists citations in the plan still using the old one.
 - A bracketed ID with no slug, such as `[C3]`, is a citation only while C3 exists, and then it's a
   [variant](#variants). Otherwise it's plain text, like a markdown link.
 - `superseded-by:` and `resolved-by:` take a bare ID, such as `D9`. It must exist and be a
@@ -314,8 +324,10 @@ The format is built for a file that many people edit over a long time.
 
 ```text
 keyframes init [dir]                        write a starter keyframes.md; refuse if one exists
-keyframes check [dir] [--json] [--strict]   check the plan against itself and the repo
-keyframes context [path…] [--json]          print the items that apply to the paths
+keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
+keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
+keyframes cite <file…>                      check full citations in selected files
+keyframes cite --stdin                      check full citations in standard input
 keyframes --help | --version
 ```
 
@@ -324,7 +336,7 @@ found in any case ([The file](#the-file)). `context` always takes the working di
 root, and its arguments are paths inside it ([context](#context)).
 
 An unexpected error in any command prints one line, `keyframes: <message>`, and exits 2, *because*
-1 must only ever mean the plan has errors, and 2 already means no verdict was reached.
+1 means the command found problems, and 2 already means no verdict was reached.
 
 ### check
 
@@ -351,11 +363,17 @@ An unexpected error in any command prints one line, `keyframes: <message>`, and 
 
 | Status | Meaning |
 | --- | --- |
-| `linked` | Every pointer resolves |
-| `planned` | Some pointer is `(new)`, and none is broken |
+| `linked` | At least one file pointer resolves and the rest resolve or say `review` |
+| `planned` | At least one target is still planned and none is broken |
 | `review` | Held only by `review` |
 | `unlinked` | No `held-by:` line |
 | `broken` | Some pointer doesn't resolve (an error) |
+
+The text summary calls linked items `with resolved file pointers`. A suffix such as
+`(1 also needs review)` counts linked items that also list `review`, once each. An item held
+entirely by people reads `review only`. A broken pointer takes precedence over a planned one,
+and both take precedence over these counts. A resolved pointer tells you the target exists.
+Only the runner can tell you which checks ran.
 
 `unlinked` and `review` are counted, not warned, *because* a warning should mean "probably a
 mistake", and most constraints start life without a check.
@@ -384,12 +402,14 @@ fails it only under `--strict`, and a note never does.
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
 | `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or a non-decision |
 | `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
+| `bad-asked` | error | A Question's date is empty, invalid or in the wrong form |
+| `bad-owner` | error | A Question's owner is empty |
 | `file-too-large` | error | A pointer's file is over 1 MiB |
 | `no-intent` | warning | There's no Intent section, or it's empty |
 | `not-an-item` | warning | A top-level bullet in an itemized section isn't an item, and doesn't start like one |
 | `item-outside-section` | warning | An item is outside the itemized sections, as in Intent or under an unknown heading |
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
-| `unknown-key` | warning | A sub-line key isn't one of the six |
+| `unknown-key` | warning | A sub-line key isn't one of the eight |
 | `key-not-allowed` | warning | A known key on the wrong kind of item, such as `held-by` on a Principle |
 | `held-by-superseded` | warning | A superseded Decision has a `held-by:`, which isn't read |
 | `missing-because` | warning | A Decision without `because:` |
@@ -416,8 +436,8 @@ keyframes.md
 intent        yes
 principles    4
 map           5 parts · 9 paths · 2 planned
-constraints   6 · 3 linked · 1 planned · 1 review · 1 unlinked
-scenarios     3 · 1 linked · 1 planned · 1 review
+constraints   6 · 3 with resolved file pointers · 1 planned · 1 review only · 1 unlinked
+scenarios     3 · 1 with resolved file pointers · 1 planned · 1 review only
 decisions     8 · 6 active · 2 superseded
 taste         3
 questions     3 · 2 open · 1 resolved
@@ -467,7 +487,7 @@ knowing anything about the harness:
       "line": 41,
       "text": "Only the sync worker writes to the database.",
       "because": "two writers made the replay disagree with the live state.",
-      "held_by": [{ "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"", "result": "resolved" }],
+      "held_by": [{ "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"", "result": "resolved", "path": "test/writes.test.ts" }],
       "status": "linked"
     }
   ],
@@ -498,10 +518,46 @@ knowing anything about the harness:
 - Every path and pointer carries a `result`: `resolved`, `planned` or `broken`, or `review` for
   the `review` pointer. Constraints and Scenarios also carry their item `status`, and so does a
   Decision that has a `held-by:`.
+- Each usable file pointer carries its declared, normalized repo `path` after `result`,
+  including missing, oversized and planned targets. Review, unparseable and escaping
+  pointers omit it. A suggested move never changes it.
+- Question items append valid `asked` and `owner` values. If any open Questions have valid
+  dates, `sections.questions` adds their count as `dated` and their minimum as `earliest`.
+  Any `resolved-by:` excludes a Question from both. Update pinned schemas for the two new
+  error codes, `bad-asked` and `bad-owner`.
 
 Within a `schema_version`, fields are only ever added, so a reader should ignore a field it doesn't
 know. The step `feat(report): count, budget, and render text and JSON` settled this item shape,
 along with the schema that describes it.
+
+### cite
+
+Run `keyframes cite docs/rules.md test/writes.ts` or `keyframes cite --stdin` from the repo
+root. The caller selects literal files or a single stdin stream. Use `./` before a filename
+beginning with a dash. There is no file discovery, ignore list, Git lookup, JSON or strict
+mode. `check` still checks only citations inside the plan.
+
+1. Read the plan as for `check`. Index all items including superseded Decisions and resolved
+   Questions and Ideas. Duplicate normalized IDs prevent a verdict. Other findings have
+   no bearing on this command.
+2. Normalize dot and slash segments as for [context](#context). Keep literal spaces and
+   backticks in filenames. Deduplicate and read in ascending UTF-16 code unit order.
+   Each must be an exact-case regular file inside the repo, including after
+   following links. Each file or stdin is at most 1 MiB before decoding. Stop reading stdin
+   on the first excess byte. Require UTF-8 without NUL, strip a leading BOM and fold CRLF
+   to LF. Empty text is valid.
+3. Scan raw lines including comments, strings and code. Match only bracketed IDs with slugs
+   using the plan's normalization, accepting variants silently. Ignore bare IDs, `[C3]`,
+   unknown letters, zero numbers and unclosed brackets. An unreadable slug never matches.
+4. A matching ID and slug pass. For a known ID with another slug, print `stale-citation`
+   with the current citation (or ask for a slug) and other candidates. For an absent ID
+   with exactly one slug candidate, print `moved-citation` and ask for confirmation. Otherwise
+   print `unknown-citation`. List all candidates in plan order. Never infer history or rewrite.
+5. Print each invalid occurrence to stdout in sorted file order, then by line and column.
+   Start each LF-terminated line with `file:line:column`, two spaces, code, two spaces and repair. Stdin is `<stdin>`.
+   Count from 1 in Unicode code points to the opening bracket, with a tab counting as one.
+   Exit 1 for findings, 0 with no output for a clean scan. Usage, plan lookup, duplicate ID
+   and input problems discard all output and exit 2 with one `keyframes:` line on stderr.
 
 ### context
 
@@ -510,7 +566,7 @@ builds an agent's context asks keyframes for them rather than parsing the report
 sections itself.
 
 ```text
-keyframes context [path…] [--json]
+keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
 ```
 
 - **The root and the plan.** The root is the working directory, and `context` takes no `dir`. It
@@ -522,8 +578,10 @@ keyframes context [path…] [--json]
   create. An absolute path, a `..` segment, a `\` or an empty path is a usage problem. A path given
   twice is listed once, where it first appears. An argument that starts with `-` is read as a flag.
 - **What prints.** Principles, Constraints, Scenarios and Taste, in that order, the format's order,
-  whatever order the plan writes them in. Items within a section keep their line order. The Intent
-  prose, the Map's items, Decisions, Questions and Ideas never print. Every item prints whatever
+  whatever order the plan writes them in. Items within a section keep their line order. With
+  `--decisions`, active Decisions appear between Scenarios and Taste, including those without
+  pointers. Any `superseded-by:` excludes a Decision. Intent, Map items, Questions and Ideas
+  stay out of this list. Every item prints whatever
   the paths, since an item in the root plan holds everywhere; there's no cap or budget, and a
   reader that needs to cut should cut from the bottom, so Taste goes first and Constraints last.
 - **What a path adds.** For each path, the Map parts it meets: a part meets a path when one of the
@@ -532,6 +590,13 @@ keyframes context [path…] [--json]
   at `src/report/`, a file part meets only itself and the directories above it, and `src/` meets
   every part under it. Every path a part lists counts, `(new)` or not. A path that meets no part
   lists none. Parts are listed in their Map order.
+- **Options.** `--brief` retains headings, IDs, slugs, full prose, continuation lines and Paths.
+  It omits all sub-lines and conflicts with `--json`. These switches take no values.
+  `--matches` appends `· constraints: C1, C2` or `· constraints: none` to each path and
+  adds a `constraints` array of IDs to each JSON path entry. Include each Constraint once,
+  in plan order, if a declared file path equals the input without its trailing slash or
+  starts with that input plus `/`. Include usable planned and broken paths. With no input
+  paths there is nothing to add. Map matching and standing items stay the same.
 - **Findings and exit codes.** A plan with findings still prints, and `context` exits 0, *because*
   an agent handed no intent at all is worse off than one handed a plan with a broken citation
   (the plan's [P6 (constrain-not-block)](../keyframes.md)). When the plan has errors, one line on
@@ -544,7 +609,7 @@ keyframes context [path…] [--json]
   `check` follows ([check](#check)).
 
 **The text output** is markdown, ready to paste into a prompt. Each section that has items gets a
-`##` heading and its items in their usual form, with the sub-lines they have in their usual form
+`##` heading and its items, with their reported reasons and pointers
 beneath them. An item's later lines are indented two spaces, and a `(new)` pointer keeps its
 marker. When paths were given, a `## Paths` section closes it, one line for each path naming the
 parts it meets, or `none`. A clean plan prints only this, and a plan with no such items and no
@@ -601,7 +666,7 @@ outputs version apart. For the same command with `--json`:
       "line": 21,
       "text": "Only the sync worker writes to the database.",
       "because": "two writers made the replay disagree with the live state.",
-      "held_by": [{ "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"", "result": "resolved" }],
+      "held_by": [{ "pointer": "file:test/writes.test.ts#\"only the sync worker writes\"", "result": "resolved", "path": "test/writes.test.ts" }],
       "status": "linked"
     },
     {
@@ -661,8 +726,8 @@ know.
 - Writes `<dir>/keyframes.md` from the [template](#appendix-a-the-template), titled with the
   directory's name. If a plan is already there, in any case, as `check` would find it, it refuses
   and exits 2, writing nothing. A missing directory exits 2 too. It's the only command that writes.
-- Then prints the [agent snippet](#appendix-b-the-agent-snippet) to stdout, with one line saying
-  where to paste it.
+- Then prints the [agent snippet](#appendix-b-the-agent-snippet) to stdout, after a link to the guide
+  for session hooks and budgets and a line saying where to paste it.
 - `check` on a fresh template exits 0 with exactly one finding: `no-intent`. That warning is the
   first prompt to write something.
 - [`format.md`](format.md) is the format written for people, and [`agents.md`](agents.md) is the
@@ -679,7 +744,7 @@ The snippet asks agents to:
 
 - read `keyframes.md` before changing code;
 - treat each section the way the table in [The file](#the-file) says;
-- cite the items they relied on, as `[C3 (slug)]`, in their summary or commit message;
+- cite the items they relied on, as `[C<n> (slug)]`, in their summary or commit message;
 - leave `keyframes.md` alone unless a person asks, and propose a change when it looks wrong or
   incomplete;
 - run `npx @robmclarty/keyframes check` after changing anything the plan points at.
@@ -887,7 +952,7 @@ This project's intent is in `keyframes.md`. Read it before you change code.
 - **Principles (P)** decide judgment calls the plan doesn't cover.
 - **Taste (T)** is preference. Follow it unless you have a reason, and say what the reason was.
 - **Map (M)** says where things live. Put new code in the part it belongs to.
-- When your work relies on an item, cite it as `[C3 (slug)]` in your summary or commit message.
+- When your work relies on an item, cite it as `[C<n> (slug)]` in your summary or commit message.
 - Don't edit `keyframes.md` unless a person asks you to. If it looks wrong or incomplete, say so
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update

@@ -232,7 +232,7 @@ const inside = (draft: Draft, line: Line): void => {
       finding(
         'unknown-key',
         line.number,
-        `"${read.key}:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by and budget`,
+        `"${read.key}:" isn't a sub-line key; the keys are because, held-by, paths, superseded-by, resolved-by, budget, asked and owner`,
       ),
     );
     draft.target = 'skip';
@@ -240,6 +240,20 @@ const inside = (draft: Draft, line: Line): void => {
     draft.text.push(text);
     draft.target = 'text';
   }
+};
+
+/** A Gregorian date in YYYY-MM-DD form, independent of the clock and time zone. */
+const validDate = (value: string): boolean => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return year > 0 && day > 0 && day <= (days[month - 1] ?? 0);
 };
 
 /** An item from its draft, or malformed-item when it has no text at all. */
@@ -262,12 +276,18 @@ const finish = (draft: Draft): { item?: Item; findings: readonly Finding[] } => 
     head.section === 'decisions' && !draft.subLines.some((sub) => sub.key === 'because')
       ? [finding('missing-because', draft.line, `${head.id} doesn't say why; add a line under it: - because: …`)]
       : [];
-  const subLines = draft.subLines.map(({ key, line, parts }) => ({
-    key,
-    line,
-    value: parts.map((part) => part.text).join('\n'),
-    parts,
-  }));
+  const subLines = draft.subLines.flatMap(({ key, line, parts }) => {
+    const value = parts.map((part) => part.text).join('\n');
+    if (key === 'asked' && !validDate(value)) {
+      draft.findings.push(finding('bad-asked', line, '"asked:" needs a calendar date in YYYY-MM-DD form, as in 2026-12-09'));
+      return [];
+    }
+    if (key === 'owner' && value === '') {
+      draft.findings.push(finding('bad-owner', line, '"owner:" is empty; name a person or team, or remove the line'));
+      return [];
+    }
+    return [{ key, line, value, parts }];
+  });
   return {
     item: { id: head.id, slug: head.slug, section: head.section, line: draft.line, text, subLines },
     findings: [...draft.findings, ...why],
