@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.3 — 2026-12-15
+
+Changes from a team's week with keyframes: a command that checks citations outside the plan, dated and assigned Questions, shorter `context` output for session hooks, and a summary that's clearer about what a resolved pointer proves.
+
+### Added
+
+- `keyframes cite <file…>` and `keyframes cite --stdin` check full citations in files you choose, or in text such as a commit message, against the root plan. Each stale, moved or unknown citation prints as `file:line:column  code  repair`, and the command exits 1 when it finds one. It never discovers files, reads Git or rewrites anything.
+- Questions take optional `asked:` (a `YYYY-MM-DD` date) and `owner:` sub-lines, with new `bad-asked` and `bad-owner` errors. The JSON report carries both values, and `sections.questions` adds `dated` and `earliest` for open Questions.
+- `context --brief` drops sub-lines for a short session-start prompt, `--decisions` adds active Decisions, and `--matches` lists the Constraints whose file pointers fall under each path given.
+- Each file pointer in the JSON report carries its normalized repo `path`, so a runner can match pointers to its jobs.
+
+### Changed
+
+- The text summary says `with resolved file pointers` instead of `linked` and `review only` instead of `review`, and notes linked items that also need review, as in `(1 also needs review)`.
+- `init` now links the getting-started guide for session hooks and budgets, and the agent snippet cites as `[C<n> (slug)]`. Repos that pasted the snippet can take the new line from `keyframes init`.
+
 ## v0.4.2 — 2026-12-11
 
 A fix for the search v0.4.1 added, which could run for a very long time on a tree built to make it.
