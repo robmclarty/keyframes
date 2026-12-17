@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.0 — 2026-12-16
+
+Projects can grow beyond one `keyframes.md`. Keep shared intent at the root, put a part's plan beside its code and name its directory in the Map. The part adds to the plans above it and inherits their standing instructions.
+
+### Added
+
+- `keyframes check` follows mapped directories and checks each reached plan once. Run it from a part or pass its directory to check just that subtree. The checker warns about nearby plans the Map misses and reports ambiguous part names.
+- Citations can name a part, as in `[sync/C1 (ordered)]`. A leading slash starts at the root, as in `[/C1 (one-writer)]`. Bare citations look for the ID and slug together, starting in the current plan and working upward. A Decision in a descendant plan cannot resolve or supersede an item above it.
+- Each plan has its own budgets. The new `depth` budget defaults to 2, with the root at 0. A `--budget` override applies to every plan checked in that run.
+- `keyframes init` identifies the Map entry that reaches a new part or suggests an entry for the enclosing plan. It leaves existing plans untouched.
+
+### Changed
+
+- `context` includes the standing instructions for all supplied paths, grouped by plan. Without paths it prints only the chain down to the current plan, so root session hooks keep their existing scope.
+- `context --json` keeps schema version 1 for a single plan. Update harnesses to read the ordered `scopes` array in version 2 before using multiple plans. IDs are local to each plan.
+- `check --json` stays at schema version 1. Top-level counts describe the plan you asked to check. Scoped reports add `parts` for descendants and `total` for combined finding counts. File pointer paths are relative to their declaring plan. Pinned validators need the updated schemas for new finding codes and budgets.
+- `cite` resolves both selected files and stdin from the current directory's plan. Selecting a file inside a part from the root keeps the root as the starting point.
+- Budget counts must be positive integers no greater than 9,007,199,254,740,991 so the JSON report preserves them exactly.
+
 ## v0.4.3 — 2026-12-15
 
 Changes from a team's week with keyframes: a command that checks citations outside the plan, dated and assigned Questions, shorter `context` output for session hooks, and a summary that's clearer about what a resolved pointer proves.

@@ -1,7 +1,7 @@
 {
   "name": "@robmclarty/keyframes",
-  "version": "0.4.3",
-  "description": "One markdown file where people write a project's intent, for other people to build on and agents to be guided by, checked the same way every time.",
+  "version": "0.5.0",
+  "description": "Write project intent in Markdown, keep shared rules at the root and give each part its own plan. Check the plans together and give agents the rules that apply.",
   "license": "Apache-2.0",
   "author": "Rob McLarty",
   "repository": {
