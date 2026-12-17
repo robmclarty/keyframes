@@ -4,7 +4,9 @@ Instructions for any coding agent working in this repository.
 
 ## Keyframes
 
-This project's intent is in `keyframes.md`. Read it before you change code.
+This project's intent is in `keyframes.md`. Read it before you change code. Follow the Map and
+read each part's `keyframes.md` above the files you touch. Inside its directory a part adds to
+the plans above it and overrides none.
 
 - **Constraints (C)** must always hold. If a change would break one, stop and ask.
 - **Scenarios (S)** must keep working.
@@ -14,12 +16,13 @@ This project's intent is in `keyframes.md`. Read it before you change code.
 - **Principles (P)** decide judgment calls the plan doesn't cover.
 - **Taste (T)** is preference. Follow it unless you have a reason, and say what the reason was.
 - **Map (M)** says where things live. Put new code in the part it belongs to.
-- When your work relies on an item, cite it as `[C<n> (slug)]` in your summary or commit message.
+- In your summary or commit message, cite each item you relied on as `[C<n> (slug)]` or
+  `[sync/C<n> (slug)]` for a part. A leading `/` starts the lookup at the root.
 - Don't edit `keyframes.md` unless a person asks you to. If it looks wrong or incomplete, say so
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
   that line to match, and say that you did.
-- After changing anything the plan points at, run `npx @robmclarty/keyframes check`.
+- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root.
 
 In this repo, `pnpm check` runs it as its `keyframes` check, on the code in this tree rather than
 the published package.

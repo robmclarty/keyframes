@@ -34,6 +34,10 @@ export type SectionCount = {
 
 /** An item as the report carries it: its ID, slug and keys in their usual form, and what it resolved to. */
 export type ReportItem = {
+  /** The plan reached by this Map item, or the target of a cross-plan reference. */
+  readonly plan?: string;
+  readonly resolvedByPlan?: string;
+  readonly supersededByPlan?: string;
   readonly id: string;
   readonly slug: string | undefined;
   readonly section: SectionName;
@@ -53,6 +57,12 @@ export type ReportItem = {
 
 /** What `check` found in a plan: its counts, its items, and its findings in report order. */
 export type Report = {
+  /** Canonical name from the project root, and the Map entry that reaches this plan. */
+  readonly part?: string;
+  readonly parent?: { readonly plan: string; readonly id: string; readonly slug?: string };
+  /** The other checked plans, in order, and counts across the whole run. */
+  readonly parts?: readonly Report[];
+  readonly total?: { readonly errors: number; readonly warnings: number; readonly notes: number };
   /** The plan's name in the root, as the root spells it. */
   readonly plan: string;
   /** Whether the plan has an Intent section with something in it. */

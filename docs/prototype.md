@@ -1,15 +1,15 @@
 # Spec: the keyframes prototype
 
-**Status:** draft, 2026-10-04, revised 2026-10-08 and 2026-10-22. This replaces the first-slice
-spec as the first thing we build. That spec and its design documents are in
-[`archive/`](archive/README.md) as historical reference. Nothing here depends on them.
+This is the living reference for the format and CLI. [Scoped plans](scoped-plans.md)
+describes the design and acceptance criteria for projects with more than one plan.
+The earlier design documents in [the archive](archive/README.md) are historical.
 
 ## Frame
 
-- **What keyframes is.** One markdown file, `keyframes.md`, where people write down what a
-  project is for, what matters, what must hold, how it should feel, and why. Other people build
-  on it and refine it. Agents read it and are guided by it. A small CLI keeps the file consistent
-  and checks whatever can be checked, the same way every time.
+- **What keyframes is.** People write the project's intent in a short `keyframes.md`.
+  A part can have its own plan beside its code. Other people build on that intent
+  and refine it. Agents read it and are guided by it. A small CLI checks whatever
+  can be checked deterministically.
 - **The problem.** Every project carries intent that never gets written down in one place. It
   lives in people's heads, chat threads, PR comments and stale READMEs. New people piece it
   together slowly, and agents see none of it unless someone pastes it into a prompt.
@@ -39,7 +39,7 @@ spec as the first thing we build. That spec and its design documents are in
 - checking the map against the code (dependency extraction, import graphs);
 - running anything: no tests, linters, subprocesses, network calls or LLMs;
 - knowing about any other tool, harness, language or CI system, beyond plain-text snippets;
-- a folder form, a config file, a formatter or auto-fix;
+- splitting one plan's sections across files, a config file, a formatter or auto-fix;
 - parsing Mermaid (a diagram in the Map is a picture);
 - discovering citation inputs by walking the tree or reading commits or PRs;
 - anything that reads git history.
@@ -61,8 +61,8 @@ spec as the first thing we build. That spec and its design documents are in
 
 ## Principles
 
-- **People own the file.** Agents may draft an edit while a person approves it. Nothing edits
-  the file unattended.
+- **People own the file.** A person approves changes to intent. An agent that moves a
+  target updates the affected `held-by:` or `paths:` line and reports the edit.
 - **It's just markdown.** It reads well with nothing installed and renders wherever markdown
   renders. Someone who has never heard of keyframes can edit it, and if they break the
   structure, `check` says exactly where and how to fix it.
@@ -85,8 +85,9 @@ spec as the first thing we build. That spec and its design documents are in
 
 ### The file
 
-- The plan is `keyframes.md` at the repo root. `check` finds it in any case, by reading the root's
-  directory entries, *because* it sits beside files like `AGENTS.md` and `README.md`, where people
+- Each plan is a `keyframes.md` at the root of the project or of a [mapped part](#the-map).
+  `check` reads directory entries to find the file in any case,
+  *because* it sits beside files like `AGENTS.md` and `README.md`, where people
   reach for capitals. Another spelling, such as `KEYFRAMES.md`, is a [variant](#variants). Two
   spellings side by side are a read problem, since `check` never guesses which one is the plan.
   `init` always writes `keyframes.md`.
@@ -144,7 +145,7 @@ In every known section except Intent, an item is a top-level list item, with its
 | --- | --- | --- |
 | `because` | any item | Why. Expected on every Decision. |
 | `held-by` | C, S, D | `review`, one or more pointers, or both, comma-separated |
-| `paths` | M | Repo paths, comma-separated; directories end in `/` |
+| `paths` | M | Paths from this plan's directory, comma-separated, with a trailing `/` for directories |
 | `superseded-by` | D | The ID of the decision that replaces this one |
 | `resolved-by` | Q, I | The ID of the decision that settled this question or idea |
 | `budget` | D | Budgets this plan adjusts, each a name and a count, comma-separated: `map 8` |
@@ -198,8 +199,23 @@ and misplaced keys. No check consults the clock or looks up people.
   lists citations in the plan still using the old one.
 - A bracketed ID with no slug, such as `[C3]`, is a citation only while C3 exists, and then it's a
   [variant](#variants). Otherwise it's plain text, like a markdown link.
-- `superseded-by:` and `resolved-by:` take a bare ID, such as `D9`. It must exist and be a
-  decision.
+- **Nearest match.** An unqualified citation tries this plan, then the enclosing plans
+  from nearest to farthest. Match both ID and slug. A closer ID with a different
+  slug does not hide a match. For `[C3]` only the ID matters. If no slug matches,
+  report the known slugs and plans. A missing slug already warns on the item.
+- **Map names.** In `[sync/queue/C1 (fifo)]`, the nearest Map naming sync decides,
+  even if the part has no plan. Look up queue only in sync's Map and C1 only in
+  queue's plan. The target may be a sibling, cousin, ancestor or descendant. Each
+  segment uses the usual slug normalization. A missing, ambiguous or planless part
+  cannot resolve. Use `[/sync/C1 (ordered)]` to start at the root Map or
+  `[/C1 (one-writer)]` for the root item itself when a nearer match hides it.
+- **Decision references.** `superseded-by:` and `resolved-by:` take a Decision ID
+  such as `D9`, `sync/D9` or `/D9`. Lookup follows the same rules. A Decision in a
+  descendant plan cannot settle or supersede anything above it, even through an alias.
+  Other branches are allowed. A variant with a slug can distinguish an ancestor's
+  Decision from a nearer one. A suggested spelling must preserve that target.
+  A reference is checked once. Its presence still makes a Decision superseded or
+  a Question or Idea resolved for reporting and budgets even if the reference fails.
 
 ### Pointers
 
@@ -225,8 +241,9 @@ and misplaced keys. No check consults the clock or looks up people.
 - One pointer kind is enough, *because* every test, lint rule and config entry lives in a file.
   Naming tools would tie the format to them.
 - Inside `"<text>"`, `\"` and `\\` are escapes, and commas don't split pointers.
-- Paths are relative to the repo root and use `/`. Paths can't contain commas. An absolute path,
-  a `..` segment, or a path that resolves outside the root is an error. Backticks around a pointer
+- Paths start at the declaring plan's directory and use `/`. They cannot contain commas.
+  Absolute paths, `..` segments, loops and links leading outside that directory are errors
+  even on a planned target. The same boundary holds for move suggestions. Backticks around a pointer
   or path are ignored, without a note, *because* they keep markdown from reading a path's
   underscores as emphasis. `.` segments and doubled slashes are a [variant](#variants):
   `./src//api/` reads as `src/api/`.
@@ -248,8 +265,8 @@ a path matches with exact case, and the plan's own name in another case is a var
 | ID | `C3` | Leading zeros: `C03` |
 | Slug | `one-writer` | Spaces or underscores for the hyphens: `(one writer)` |
 | Sub-line | `- because: …`, two to five spaces in | A `*` or `+` bullet, at any indent under the item. A bold key, with the colon inside the bold or after it. A space or underscore for the key's hyphen: `held by:`. `path:` for `paths:`. Other spacing |
-| Citation | `[C3 (one-writer)]` | Other spacing: `[C3(one-writer)]`. A bare `[C3]` while C3 exists, though it can't notice a rename |
-| Reference | `superseded-by: D9` | Brackets, a slug, or both: `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. A slug must be the decision's own |
+| Citation | `[C3 (one-writer)]`, `[sync/C1 (ordered)]`, `[/C3 (one-writer)]` | Other spacing, such as `[C3(one-writer)]`. A bare `[C3]` while C3 exists. Naming the current plan when the bare form suffices |
+| Reference | `superseded-by: D9`, `resolved-by: sync/D2`, `resolved-by: /D1` | Brackets, a slug or both, as in `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. The slug must match the Decision. Naming the current plan when the bare form suffices |
 | Budget | `budget: map 8` | `budgets:` for `budget:`. The flag's `:` or an `=` between the name and the count: `map:8`, `map=8` |
 | Path | `src/api/` | `.` segments and doubled slashes: `./src//api/` |
 
@@ -268,6 +285,34 @@ The list is a starting point, and use will show which variants people actually w
 - The same path in two parts, or one part's path inside another's, warns.
 - A Mermaid diagram in the Map is welcome. It's a picture, and the prototype doesn't parse it.
 
+#### Plans for parts
+
+A part reaches a plan when a resolved directory in its `paths:` directly contains
+`keyframes.md`. An existing directory marked `(new)` still reaches the plan and earns
+`built-not-new`. A file or missing directory reaches nothing. Follow each reached
+plan's Map recursively. The same sections and grammar apply at every level.
+
+One part may reach at most one distinct plan. If it reaches several, check them all
+and report `two-plans`. Multiple parts can reach the same plan. Check it once and
+allow each unambiguous name. Duplicate normalized slugs within a Map earn
+`ambiguous-part` when a part with that name reaches a plan. A part without a slug
+still reaches its plan and earns `missing-slug`. Show the path where no name is usable.
+
+The nearest reaching Map supplies the parent, breaking ties in Map order. Every
+reached enclosing plan contributes standing instructions even when a Map skips a
+level. For example, if only the root Map names `src/` and `src/sync/`, both plans
+have the same parent. The plan at `src/sync/` still adds to the one at `src/`.
+A part's plan applies under its own directory only, even when its Map entry lists
+other paths. It never overrides enclosing plans. People judge conflicting prose.
+
+Explicit directory links must lead strictly below the declaring plan. Use the
+physical directory for identity so aliases never multiply work. Look for strays
+only in immediate child directories of the plan, siblings of mapped paths and
+immediate children of mapped directories without plans. Skip hidden directories
+and directory links in these probes. Explicit mappings can reach them. Never read
+stray contents. The nearest discovering plan reports `orphan-plan` once on its
+Map heading, or on line 1 without a Map.
+
 ### Budgets
 
 These are defaults, and a plan may adjust them. Every breach is a warning.
@@ -280,6 +325,11 @@ These are defaults, and a plan may adjust them. Every breach is a warning.
 | Constraints, and Taste | 12 each |
 | Scenarios, open Questions, and open Ideas | 10 each |
 | Active Decisions (not superseded) | 20 |
+| Depth, measured in enclosing plans | 2 |
+
+Depth starts at 0 for the root and counts enclosing plans even on a subtree check.
+Depth 3 exceeds the default and warns on line 1. The current plan can adjust
+`depth` like any other budget.
 
 A word is a run of non-whitespace characters, markup included, so `- **C3 (one-writer)**:` is
 three. The whole file's breach is reported on line 1, an item's on its line, and a section's on its
@@ -288,7 +338,7 @@ heading. A section counts its items by their letter, wherever they sit.
 A plan adjusts a budget with a `budget:` sub-line on a Decision, as `D12 (budgets-in-plan)` in
 [`keyframes.md`](../keyframes.md) says: `- budget: map 8`, or several joined by commas. The names
 are `words`, `item`, `principles`, `map`, `constraints`, `scenarios`, `decisions`, `taste`,
-`questions` and `ideas`, and a count is a whole number above zero.
+`questions`, `ideas` and `depth`. A count is a whole number from 1 through 9,007,199,254,740,991 so JSON can represent it exactly.
 
 - **Precedence.** The defaults apply first, then the plan's Decisions, then `check --budget` for
   one run. `check` and `context` both read the plan's, so every runner gets the same answer.
@@ -299,7 +349,8 @@ are `words`, `item`, `principles`, `map`, `constraints`, `scenarios`, `decisions
   above zero, and an empty `budget:`. A budget `check` can't read keeps its default.
 - **Nothing is special-cased.** The Decision counts toward `decisions`, its text toward `item`,
   and its words toward `words`. One declared at its default is read and adjusts nothing.
-- **Each plan declares its own.** A part's plan, checked alone, doesn't inherit the root's.
+- **Each plan declares its own.** Plans never inherit budget declarations.
+  `--budget` applies to every plan checked that run. Later flags win.
 - **The report names the source.** The text `budgets` row and JSON `adjusted_budgets` list each
   budget that isn't its default, and each the flag moved off what the plan declares, with who set
   it. An `over-budget` message against an adjusted budget ends `, set by D12` or
@@ -311,9 +362,9 @@ The format is built for a file that many people edit over a long time.
 
 - **Stable IDs with slugs.** References survive reordering, and a renamed slug is caught at every
   citation.
-- **History stays.** A replaced decision is marked `superseded-by:`, and a settled question or
-  idea is marked `resolved-by:`. Citations to any of them still resolve, so the trail of thinking
-  survives.
+- **History lives separately.** Mark replaced Decisions with `superseded-by:` and
+  settled Questions and Ideas with `resolved-by:`. Citations still resolve while
+  the items remain. Keep the history of changes in a separate log.
 - **Unsettled thinking has a home.** Questions and Ideas are sections, so half-formed thoughts
   can be written down without being mistaken for agreement. Agents know not to settle a question
   or build an idea on their own.
@@ -331,14 +382,25 @@ keyframes cite --stdin                      check full citations in standard inp
 keyframes --help | --version
 ```
 
-`dir` defaults to the working directory. It's the repo root, and the plan is `<dir>/keyframes.md`,
-found in any case ([The file](#the-file)). `context` always takes the working directory as the
-root, and its arguments are paths inside it ([context](#context)).
+`dir` defaults to the working directory. It may be the root or a part's directory.
+`context` and `cite` always start in the working directory and take paths relative to it.
+All three read commands require a plan in the invocation directory.
+
+Inspect physical parents through the filesystem root for Map connections. A directory
+joins the chain only when its plan reaches the current one. Skip unrelated candidates
+and those that cannot be read to establish a connection. Without a proven connection,
+a plan stands alone. Required plan reads still fail on missing files, competing
+spellings, non-files, invalid UTF-8 or unreadable contents. No ignore file, repository
+marker or tool configuration determines scope.
 
 An unexpected error in any command prints one line, `keyframes: <message>`, and exits 2, *because*
 1 means the command found problems, and 2 already means no verdict was reached.
 
 ### check
+
+Check the invocation plan and each reached plan beneath its directory once. When
+checking a part, read enclosing plans and other named targets for lookup. Their
+findings stay outside this verdict. The exit code covers all checked plans.
 
 - **Exit codes.**
   - 0: no errors. Warnings are allowed, and notes always are.
@@ -349,9 +411,11 @@ An unexpected error in any command prints one line, `keyframes: <message>`, and 
   schema is `schema/report.schema.json`, which ships in the package. Usage and read problems go to
   stderr.
 - **Determinism rules.**
-  - Findings are sorted by line, then code, then message, with notes after errors and warnings.
+  - Present plans in depth-first Map order, invocation first. Within a plan sort findings by
+    line, code and message, with notes last. Sort directory names by UTF-16 code units.
     JSON keys come in a fixed order.
-  - Paths in the output are relative to the root and use `/`.
+  - Plan locations use `/` and start at the invocation directory, including `../` for
+    ancestors. Map paths and pointers remain relative to the declaring plan.
   - No timestamps, durations, colors, absolute paths or locale-formatted numbers.
   - A BOM is stripped, CRLF is read as LF, and leading tabs expand to four spaces.
   - Existence is checked with exact case, by reading directory entries, so macOS, Windows and
@@ -393,14 +457,16 @@ fails it only under `--strict`, and a note never does.
 | `duplicate-section` | error | A known section appears twice |
 | `malformed-item` | error | A bullet starts like an item (`**C4 (`, `**C4**:`) but can't be read as one, even as a variant |
 | `wrong-letter` | error | An item's letter doesn't match its section |
-| `duplicate-id` | error | Two items share an ID |
+| `duplicate-id` | error | Two items in one plan share an ID |
 | `duplicate-key` | error | An item repeats a sub-line key |
-| `broken-citation` | error | A citation names an ID that doesn't exist |
-| `slug-mismatch` | error | A citation's slug isn't the item's current slug |
+| `broken-citation` | error | A citation names an absent or ambiguous target, or a part without a plan |
+| `slug-mismatch` | error | No item with this ID in the eligible plans has the cited slug |
 | `bad-pointer` | error | An unknown kind, bad quoting, an empty `held-by:`, or an absolute, `..` or escaping path |
 | `broken-pointer` | error | A pointer's file or text isn't there, and it isn't `(new)` |
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
-| `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or a non-decision |
+| `bad-reference` | error | `superseded-by` or `resolved-by` fails to name one Decision or points below this plan |
+| `two-plans` | error | One Map part reaches several distinct plans |
+| `ambiguous-part` | error | A name for a reached plan occurs more than once in its Map |
 | `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
 | `bad-asked` | error | A Question's date is empty, invalid or in the wrong form |
 | `bad-owner` | error | A Question's owner is empty |
@@ -416,10 +482,11 @@ fails it only under `--strict`, and a note never does.
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |
 | `planned-text-missing` | warning | A `(new)` pointer's file exists but doesn't contain its text: a typo? |
 | `path-overlap` | warning | Two parts claim the same path, or one part's path is inside another's |
-| `over-budget` | warning | A budget is exceeded |
+| `orphan-plan` | warning | A nearby plan is outside the Map |
+| `over-budget` | warning | A plan exceeds a budget for words, items or depth |
 | `unclosed-fence` | warning | A code fence never closes, so the rest of the file reads as code |
 | `unclosed-comment` | warning | A comment that starts a line never closes, so the rest of the file is hidden |
-| `alternate-form` | note | A [variant](#variants) of a usual form, read exactly like it |
+| `alternate-form` | note | A variant of a usual form, read exactly like it |
 
 Every message says what it found and shows the usual form:
 
@@ -429,6 +496,12 @@ keyframes.md:22  note     alternate-form  a colon inside the bold reads fine; th
 ```
 
 ### The report
+
+Print one block per checked plan. A descendant's heading names the plan and the
+reaching Map entry, as in `src/sync/keyframes.md · M3 (sync)`. A part checked
+directly starts with a `parent` row, such as `../../keyframes.md · M3 (sync)`.
+All findings follow the blocks in the same plan order. The final line sums the
+findings. A single plan still looks like this.
 
 ```text
 keyframes.md
@@ -518,31 +591,49 @@ knowing anything about the harness:
 - Every path and pointer carries a `result`: `resolved`, `planned` or `broken`, or `review` for
   the `review` pointer. Constraints and Scenarios also carry their item `status`, and so does a
   Decision that has a `held-by:`.
-- Each usable file pointer carries its declared, normalized repo `path` after `result`,
+- Each usable file pointer carries its declared, normalized plan-relative `path` after `result`,
   including missing, oversized and planned targets. Review, unparseable and escaping
   pointers omit it. A suggested move never changes it.
 - Question items append valid `asked` and `owner` values. If any open Questions have valid
   dates, `sections.questions` adds their count as `dated` and their minimum as `earliest`.
-  Any `resolved-by:` excludes a Question from both. Update pinned schemas for the two new
-  error codes, `bad-asked` and `bad-owner`.
+  Any `resolved-by:` excludes a Question from both.
 
-Within a `schema_version`, fields are only ever added, so a reader should ignore a field it doesn't
-know. The step `feat(report): count, budget, and render text and JSON` settled this item shape,
-along with the schema that describes it.
+**Multiple plans keep report schema version 1.** The top-level fields still describe
+the invocation plan. If it has a parent or checked descendants, `parts` lists the
+other checked plans in order, flat, each with its own fields including
+`adjusted_budgets`. `total` sums `errors`, `warnings` and `notes` across the run.
+Use these totals for a gate and fall back to the top-level counts when absent.
+
+- A part carries `parent`, for example
+  `{"plan":"../../keyframes.md","id":"M3","slug":"sync"}`. Omit a missing slug.
+  `part` is the name from the project root when unambiguous, such as `sync/queue`.
+- A Map item's `plan` gives its single reached plan's location.
+  `sections.map.plans` counts entries reaching plans, including aliases.
+- For a reference to another plan, `superseded_by` or `resolved_by` holds the
+  normalized Decision ID. A successful lookup adds `superseded_by_plan` or
+  `resolved_by_plan` with the target plan's location.
+- Join a normalized pointer path to its plan's directory before matching it to a job.
+  Identify items by plan and ID together.
+
+Ignore unfamiliar fields within a version. Pinned validators need the new finding
+codes `two-plans`, `ambiguous-part` and `orphan-plan`, and the `depth` budget name.
 
 ### cite
 
-Run `keyframes cite docs/rules.md test/writes.ts` or `keyframes cite --stdin` from the repo
-root. The caller selects literal files or a single stdin stream. Use `./` before a filename
+Run `keyframes cite docs/rules.md test/writes.ts` or `keyframes cite --stdin` from the
+directory holding the plan you want to start from. The caller selects literal files
+or a single stdin stream. Use `./` before a filename
 beginning with a dash. There is no file discovery, ignore list, Git lookup, JSON or strict
 mode. `check` still checks only citations inside the plan.
 
-1. Read the plan as for `check`. Index all items including superseded Decisions and resolved
-   Questions and Ideas. Duplicate normalized IDs prevent a verdict. Other findings have
-   no bearing on this command.
+1. Resolve both files and stdin from the invocation plan using the same
+   [citation rules](#citations). The selected file's location never chooses the scope.
+   Index all items including superseded Decisions and resolved Questions and Ideas.
+   Duplicate normalized IDs within a consulted plan prevent a verdict. Other findings
+   and unconsulted siblings have no bearing on this command.
 2. Normalize dot and slash segments as for [context](#context). Keep literal spaces and
    backticks in filenames. Deduplicate and read in ascending UTF-16 code unit order.
-   Each must be an exact-case regular file inside the repo, including after
+   Each must be an exact-case regular file within the invocation directory, including after
    following links. Each file or stdin is at most 1 MiB before decoding. Stop reading stdin
    on the first excess byte. Require UTF-8 without NUL, strip a leading BOM and fold CRLF
    to LF. Empty text is valid.
@@ -552,7 +643,9 @@ mode. `check` still checks only citations inside the plan.
 4. A matching ID and slug pass. For a known ID with another slug, print `stale-citation`
    with the current citation (or ask for a slug) and other candidates. For an absent ID
    with exactly one slug candidate, print `moved-citation` and ask for confirmation. Otherwise
-   print `unknown-citation`. List all candidates in plan order. Never infer history or rewrite.
+   print `unknown-citation`, including for a missing or ambiguous part. List candidates
+   only in the eligible scopes, nearest first, then in plan order. For a qualified
+   citation only the named plan is eligible. Never infer history or rewrite.
 5. Print each invalid occurrence to stdout in sorted file order, then by line and column.
    Start each LF-terminated line with `file:line:column`, two spaces, code, two spaces and repair. Stdin is `<stdin>`.
    Count from 1 in Unicode code points to the opening bracket, with a tab counting as one.
@@ -569,10 +662,13 @@ sections itself.
 keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
 ```
 
-- **The root and the plan.** The root is the working directory, and `context` takes no `dir`. It
-  finds the plan exactly as `check` does ([The file](#the-file)) and reads it through the same
-  check, so the two commands always agree on what an item says. Only the root plan is read.
-- **Paths.** It takes zero or more paths, relative to the root and written as Map paths are
+- **Selection.** With no paths, select only the chain from the project root to
+  the working directory's plan. A root session hook still gets the root alone.
+  A path selects all enclosing plans. A broad directory also selects reached plans
+  beneath it. For several paths take the union once, root first in Map order.
+  Every scope keeps its directory limit. Additional paths on one Map entry never
+  extend the scope of the plan it reaches.
+- **Paths.** Use paths relative to the working directory, written as Map paths are
   ([The Map](#the-map)). `./` and doubled `/` fold to the usual form, which the output shows; a
   trailing `/` is kept as given. A path need not exist, since a step can name a file it will
   create. An absolute path, a `..` segment, a `\` or an empty path is a usage problem. A path given
@@ -581,9 +677,9 @@ keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
   whatever order the plan writes them in. Items within a section keep their line order. With
   `--decisions`, active Decisions appear between Scenarios and Taste, including those without
   pointers. Any `superseded-by:` excludes a Decision. Intent, Map items, Questions and Ideas
-  stay out of this list. Every item prints whatever
-  the paths, since an item in the root plan holds everywhere; there's no cap or budget, and a
-  reader that needs to cut should cut from the bottom, so Taste goes first and Constraints last.
+  stay out of this list. Each selected plan contributes all its standing items.
+  There is no cap or filtering by pointer or ID. Keep the standing instructions of
+  enclosing plans when assembling a prompt.
 - **What a path adds.** For each path, the Map parts it meets: a part meets a path when one of the
   part's `paths:` is the same path, or one is inside the other, compared without a trailing `/`.
   That's the rule `path-overlap` uses. So `src/report/` and `src/report/text.ts` both meet a part
@@ -595,20 +691,31 @@ keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
   `--matches` appends `· constraints: C1, C2` or `· constraints: none` to each path and
   adds a `constraints` array of IDs to each JSON path entry. Include each Constraint once,
   in plan order, if a declared file path equals the input without its trailing slash or
-  starts with that input plus `/`. Include usable planned and broken paths. With no input
+  starts with that input plus `/`. Compare paths in common project coordinates.
+  For both Map and Constraint matches, also compare the physical directory prefixes
+  of safe aliases. Preserve declared paths and normalized arguments in the output.
+  Include usable planned and broken paths. With no input
   paths there is nothing to add. Map matching and standing items stay the same.
 - **Findings and exit codes.** A plan with findings still prints, and `context` exits 0, *because*
   an agent handed no intent at all is worse off than one handed a plan with a broken citation
   (the plan's [P6 (constrain-not-block)](../keyframes.md)). When the plan has errors, one line on
   stderr says so: `keyframes.md has 2 errors; run keyframes check to see them`, with `1 error` and
-  `it` for one. Warnings and notes say nothing.
+  `it` for one. With several plans, count only the selected plans' errors and print
+  one line asking the reader to check at the root. Warnings and notes say nothing.
+  A broken sibling outside the selection does not block output unless needed for lookup.
   `context` never exits 1. It exits 2 for a usage or read problem, exactly as `check` does: no
   plan, two plans whose names differ only in case, an unreadable or non-UTF-8 plan, a bad flag, a
   path it can't read, or an unexpected error.
 - **Determinism.** The same plan, tree and arguments give byte-identical output, under the rules
   `check` follows ([check](#check)).
 
-**The text output** is markdown, ready to paste into a prompt. Each section that has items gets a
+**The text output** is markdown, ready to paste into a prompt. With several plans
+each gets a `##` heading giving its location and where its instructions apply.
+Sections use `###` and item labels use root-qualified citations such as
+`[/C1 (one-writer)]` and `[/sync/C1 (ordered)]` wherever the plan can be named.
+This information survives `--brief`.
+
+With one selected plan each section that has items gets a
 `##` heading and its items, with their reported reasons and pointers
 beneath them. An item's later lines are indented two spaces, and a `(new)` pointer keeps its
 marker. When paths were given, a `## Paths` section closes it, one line for each path naming the
@@ -715,8 +822,23 @@ outputs version apart. For the same command with `--json`:
   parts it meets in Map order. With no paths it's empty.
 - `parts` holds every part some path meets, once, in Map order, each the report's Map item, so a
   reader gets a part's own `paths:` without parsing the Map. With no paths it's empty.
-- `errors` and `warnings` are the counts `check` would report, so a reader can tell a plan to
-  trust from one to fix without running `check` as well.
+- `errors` and `warnings` count findings in the selected plan alone.
+
+**Multiple plans use context schema version 2.** The single-plan shape above remains
+version 1. A reader must recognize version 2 before constructing a prompt with multiple
+scopes, because matching IDs in different plans can carry different instructions.
+
+- `plan` identifies the invocation plan. Top-level `paths` is an array of normalized
+  strings, once each in input order, for example `["src/sync/worker.ts","docs/"]`.
+  The top-level `errors` and `warnings` sum the selected plans' counts.
+- Read every entry in `scopes` in order. It has `plan`, an optional root-relative
+  `part` name and the single-plan fields `items`, `paths`, `parts`, `errors` and
+  `warnings`. Locations start at the invocation directory. Each scope's `paths`
+  contains only the arguments that selected it, still in invocation coordinates,
+  with local Map IDs and, for `--matches`, local Constraint IDs.
+- For the paths above, the root sees both. A plan at `src/sync/keyframes.md`
+  sees only `src/sync/worker.ts`. Inside its `paths` entry, `"constraints":["C1"]`
+  refers to sync's C1, even if the root also has a C1.
 
 Within a `schema_version`, fields are only ever added, so a reader should ignore a field it doesn't
 know.
@@ -724,12 +846,17 @@ know.
 ### init
 
 - Writes `<dir>/keyframes.md` from the [template](#appendix-a-the-template), titled with the
-  directory's name. If a plan is already there, in any case, as `check` would find it, it refuses
+  directory's name. Turn line breaks into spaces and escape opening brackets so the
+  title can't introduce citations. If a plan is already there, in any case, as `check` would find it, it refuses
   and exits 2, writing nothing. A missing directory exits 2 too. It's the only command that writes.
-- Then prints the [agent snippet](#appendix-b-the-agent-snippet) to stdout, after a link to the guide
-  for session hooks and budgets and a line saying where to paste it.
-- `check` on a fresh template exits 0 with exactly one finding: `no-intent`. That warning is the
-  first prompt to write something.
+- With no readable enclosing plan, print a link to the guide for session hooks and
+  budgets and the [agent snippet](#appendix-b-the-agent-snippet) with a paste hint.
+  For a reached part, name the parent and the Map item. Otherwise suggest a Map entry
+  in the nearest readable plan above with a fresh M number, a unique slug and the
+  path from that plan's directory. If one path cannot express the directory's name,
+  suggest renaming it. Never edit another plan.
+- `check` on a fresh template exits 0 with exactly one finding, `no-intent`.
+  Defer depth and stray warnings only while the starter is untouched.
 - [`format.md`](format.md) is the format written for people, and [`agents.md`](agents.md) is the
   snippet and where it goes. A test checks every example plan in them, the template's examples
   included, and pins each report they show to what `check` prints.
@@ -740,27 +867,28 @@ Agents learn about the plan through a short snippet that a person pastes into wh
 agents already read (`AGENTS.md`, `CLAUDE.md` and the like). The snippet is the same everywhere.
 `docs/agents.md` shows where it goes for a few common harnesses, as examples, not integrations.
 
-The snippet asks agents to:
+Agents read the root and the plans above the files they touch. Each part adds to
+the enclosing instructions. Follow the section guidance in [The file](#the-file)
+and cite the items used in the summary or commit message. Examples in the snippet
+use `[C<n> (slug)]` and `[sync/C<n> (slug)]` so the external checker skips them.
 
-- read `keyframes.md` before changing code;
-- treat each section the way the table in [The file](#the-file) says;
-- cite the items they relied on, as `[C<n> (slug)]`, in their summary or commit message;
-- leave `keyframes.md` alone unless a person asks, and propose a change when it looks wrong or
-  incomplete;
-- run `npx @robmclarty/keyframes check` after changing anything the plan points at.
+An agent proposes changes to intent for a person to approve. It can mend `held-by:`
+and `paths:` lines when moving their targets and reports that edit. After changing
+a target, run `npx @robmclarty/keyframes check` at the project root.
 
 This part is guidance, and an agent can ignore it. H3 measures how much it doesn't.
 
 ## Build constraints
 
 - TypeScript, ESM, Node 24 or later. **No runtime dependencies:** Node builtins only.
-- A pure core: `check(plan, repo)` returns a report. `repo` is a small read-only interface
-  (exact-case stat, list a directory, read a file). The CLI is a thin shell around it, so tests
-  run against in-memory repos.
+- The pure checker takes the root plan, a read-only repo, optional budget overrides and
+  the invocation directory within the project. The repo supports exact-case stat,
+  directory listing, file reads, scoped views and link detection. The CLI locates
+  ancestors. The same core works against in-memory repos.
 - The parser is line-based over the markdown subset defined here. It doesn't use a general
   markdown parser.
-- `check` writes nothing, opens no network connection and starts no process. Only `src/init/`
-  writes files.
+- `check`, `context` and `cite` write nothing, open no network connection and start no
+  process. Only `src/init/` writes files.
 - Commands return their exit code, and only `bin/keyframes.js` sets it, so everything in `src/`
   stays importable by tests.
 - Functional style: no classes, `this` or inheritance, and a doc comment on every top-level
@@ -831,8 +959,8 @@ them ([`pilots.md`](pilots.md)). This section stays as the protocol they would h
   says, or with `check --budget` for one run. The root plan keeps the core, which holds everywhere, and a part
   with reason to stand alone gets its own plan beside its code, which cites the root and adds to it
   without overriding it. A project's decision history stays in a log outside the plan, as `D9
-  (log-apart)` says. Building it into `check` waits for a project that needs it. Until then, a
-  part's plan can be checked alone with `keyframes check <its folder>`.
+  (log-apart)` says. [Scoped plans](scoped-plans.md) describes how the Map connects
+  those plans for checking, citations and context.
 
 ## Appendix A: the template
 
@@ -937,12 +1065,14 @@ mean anyone agreed to it. If one is taken up or turned down, record a decision a
 
 ## Appendix B: the agent snippet
 
-What `init` prints, for a person to paste into the file their agents read.
+What `init` prints for a standalone project, ready to paste into the file agents read.
 
 ```markdown
 ## Keyframes
 
-This project's intent is in `keyframes.md`. Read it before you change code.
+This project's intent is in `keyframes.md`. Read it before you change code. Follow the Map and
+read each part's `keyframes.md` above the files you touch. Inside its directory a part adds to
+the plans above it and overrides none.
 
 - **Constraints (C)** must always hold. If a change would break one, stop and ask.
 - **Scenarios (S)** must keep working.
@@ -952,12 +1082,13 @@ This project's intent is in `keyframes.md`. Read it before you change code.
 - **Principles (P)** decide judgment calls the plan doesn't cover.
 - **Taste (T)** is preference. Follow it unless you have a reason, and say what the reason was.
 - **Map (M)** says where things live. Put new code in the part it belongs to.
-- When your work relies on an item, cite it as `[C<n> (slug)]` in your summary or commit message.
+- In your summary or commit message, cite each item you relied on as `[C<n> (slug)]` or
+  `[sync/C<n> (slug)]` for a part. A leading `/` starts the lookup at the root.
 - Don't edit `keyframes.md` unless a person asks you to. If it looks wrong or incomplete, say so
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
   that line to match, and say that you did.
-- After changing anything the plan points at, run `npx @robmclarty/keyframes check`.
+- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root.
 ```
 
 ## Appendix C: this repo's plan, a draft

@@ -28,7 +28,9 @@ export const init = (root: string): Written => {
   }
   try {
     // `wx` fails rather than overwrite a plan that appeared since the root was read.
-    writeFileSync(join(root, PLAN), template(basename(root) || root), { flag: 'wx' });
+    // A directory name is a title, even when it looks like a citation or spans lines.
+    const title = (basename(root) || root).replaceAll(/[\r\n]/g, ' ').replaceAll('[', '&#91;');
+    writeFileSync(join(root, PLAN), template(title), { flag: 'wx' });
   } catch (error) {
     if (taken(error)) {
       return refuse(PLAN);

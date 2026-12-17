@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "plan": "keyframes.md",
+  "parent": {
+    "plan": "../../keyframes.md",
+    "id": "M1",
+    "slug": "sync"
+  },
+  "part": "sync",
+  "intent": true,
+  "sections": {
+    "map": {
+      "items": 1,
+      "paths": 1,
+      "planned": 0,
+      "broken": 0,
+      "plans": 1
+    },
+    "constraints": {
+      "items": 1,
+      "linked": 1,
+      "planned": 0,
+      "review": 0,
+      "unlinked": 0,
+      "broken": 0
+    },
+    "decisions": {
+      "items": 1,
+      "active": 1,
+      "superseded": 0,
+      "linked": 1,
+      "planned": 0,
+      "review": 0,
+      "broken": 0
+    },
+    "questions": {
+      "items": 2,
+      "open": 1,
+      "resolved": 1,
+      "dated": 1,
+      "earliest": "2026-12-10"
+    }
+  },
+  "words": {
+    "count": 91,
+    "budget": 250
+  },
+  "adjusted_budgets": [
+    {
+      "name": "words",
+      "budget": 250,
+      "default": 2000,
+      "source": "plan",
+      "decision": "D1"
+    }
+  ],
+  "items": [
+    {
+      "id": "M1",
+      "slug": "queue",
+      "section": "map",
+      "line": 9,
+      "text": "Changes waiting for delivery.",
+      "paths": [
+        {
+          "path": "queue/",
+          "result": "resolved"
+        }
+      ],
+      "plan": "queue/keyframes.md"
+    },
+    {
+      "id": "C1",
+      "slug": "ordered",
+      "section": "constraints",
+      "line": 14,
+      "text": "Send batches in order.",
+      "held_by": [
+        {
+          "pointer": "file:queue/send.test.ts#\"in order\"",
+          "result": "resolved",
+          "path": "queue/send.test.ts"
+        }
+      ],
+      "status": "linked"
+    },
+    {
+      "id": "D1",
+      "slug": "batches",
+      "section": "decisions",
+      "line": 19,
+      "text": "Batch at most ten edits.",
+      "because": "The relay has limited memory.",
+      "held_by": [
+        {
+          "pointer": "file:queue/send.test.ts#\"ten edits\"",
+          "result": "resolved",
+          "path": "queue/send.test.ts"
+        }
+      ],
+      "status": "linked"
+    },
+    {
+      "id": "Q1",
+      "slug": "encoding",
+      "section": "questions",
+      "line": 26,
+      "text": "How do we encode changes?",
+      "resolved_by": "D1",
+      "resolved_by_plan": "../../keyframes.md"
+    },
+    {
+      "id": "Q2",
+      "slug": "limits",
+      "section": "questions",
+      "line": 28,
+      "text": "Should batches have a time limit?",
+      "asked": "2026-12-10",
+      "owner": "Sync team"
+    }
+  ],
+  "findings": [],
+  "errors": 0,
+  "warnings": 0,
+  "notes": 0,
+  "parts": [
+    {
+      "plan": "queue/keyframes.md",
+      "parent": {
+        "plan": "keyframes.md",
+        "id": "M1",
+        "slug": "queue"
+      },
+      "part": "sync/queue",
+      "intent": true,
+      "sections": {
+        "constraints": {
+          "items": 1,
+          "linked": 0,
+          "planned": 1,
+          "review": 0,
+          "unlinked": 0,
+          "broken": 0
+        },
+        "scenarios": {
+          "items": 1,
+          "linked": 0,
+          "planned": 0,
+          "review": 1,
+          "unlinked": 0,
+          "broken": 0
+        },
+        "taste": {
+          "items": 1
+        }
+      },
+      "words": {
+        "count": 47,
+        "budget": 2000
+      },
+      "adjusted_budgets": [],
+      "items": [
+        {
+          "id": "C1",
+          "slug": "fifo",
+          "section": "constraints",
+          "line": 9,
+          "text": "Deliver the oldest change first.",
+          "held_by": [
+            {
+              "pointer": "file:send.test.ts",
+              "result": "resolved",
+              "path": "send.test.ts"
+            },
+            {
+              "pointer": "file:retry.test.ts",
+              "result": "planned",
+              "path": "retry.test.ts"
+            }
+          ],
+          "status": "planned"
+        },
+        {
+          "id": "S1",
+          "slug": "replay",
+          "section": "scenarios",
+          "line": 14,
+          "text": "Pending changes survive a restart.",
+          "held_by": [
+            {
+              "pointer": "review",
+              "result": "review"
+            }
+          ],
+          "status": "review"
+        },
+        {
+          "id": "T1",
+          "slug": "quiet",
+          "section": "taste",
+          "line": 19,
+          "text": "Show a short status line."
+        }
+      ],
+      "findings": [],
+      "errors": 0,
+      "warnings": 0,
+      "notes": 0
+    }
+  ],
+  "total": {
+    "errors": 0,
+    "warnings": 0,
+    "notes": 0
+  }
+}

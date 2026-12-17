@@ -1,38 +1,15 @@
-import { readId, readSlug, type Item } from '../items/index.js';
+import type { Item } from '../items/index.js';
 import { finding, type Finding } from '../scan/index.js';
-import { slugMismatch, type Lookup } from './lookup.js';
+import { missingId, slugMismatch, type Lookup } from './lookup.js';
+import { nameNotes, readReference, rootedPrefix } from './name.js';
 
-/** A sub-line of an item, as `readItems` reads it. */
 type SubLine = Item['subLines'][number];
 
-// The two keys whose value is a reference to a decision.
-const KEYS: ReadonlySet<string> = new Set(['superseded-by', 'resolved-by']);
-
-// An ID, with an optional slug, bracketed or not: `D9`, `D9 (sqlite)` or `[D9 (sqlite)]`.
-const REFERENCE = /^(\[?)[ \t]*([A-Za-z])(\d+)(?:[ \t]*\(([^()]*)\))?[ \t]*(\]?)$/;
-
-/** A reference's value read into its parts, if it reads as an ID with an optional slug. */
-type Reference = {
-  readonly id: NonNullable<ReturnType<typeof readId>>;
-  readonly slugText: string | undefined;
-  readonly bracketed: boolean;
-};
-
-/** Reads a reference's value: `D9`, `D9 (sqlite)` or `[D9 (sqlite)]`, or undefined when it isn't one. */
-const readReference = (value: string): Reference | undefined => {
-  const match = REFERENCE.exec(value);
-  const [, open = '', letter = '', digits = '', slugText, close = ''] = match ?? [];
-  const id = readId(letter, digits);
-  return match === null || id === undefined || open.length !== close.length
-    ? undefined
-    : { id, slugText, bracketed: open !== '' };
-};
-
-/** The ID a `superseded-by:` or `resolved-by:` value names, in its usual form, if it names one. */
+/** The ID of a reference, without its qualifier. The target plan is reported separately. */
 export const referenceId = (value: string): string | undefined => readReference(value)?.id.id;
 
 /** Whether a sub-line's value is a reference rather than prose. */
-const isReference = (sub: SubLine): boolean => KEYS.has(sub.key);
+const isReference = (sub: SubLine): boolean => sub.key === 'superseded-by' || sub.key === 'resolved-by';
 
 /** The line numbers a reference's value covers, which aren't read again for citations. */
 export const referenceLines = (items: readonly Item[]): ReadonlySet<number> =>
@@ -52,36 +29,53 @@ const bad = (sub: SubLine, what: string): Finding =>
     `"${sub.key}: ${sub.value.replaceAll('\n', ' ')}" ${what}; the usual form is - ${sub.key}: D<n>`,
   );
 
-/**
- * What one reference finds. It must name a decision that exists, and a slug written with it must be
- * the decision's own, while the slug and brackets read fine with a note.
- */
-const reference = (sub: SubLine, items: Lookup): Finding[] => {
+/** A Decision may settle items here or below it, or in a different branch. */
+const reference = (sub: SubLine, lookup: Lookup, onTarget: (plan: string) => void): Finding[] => {
   const read = readReference(sub.value);
   if (read === undefined) {
     return [bad(sub, `isn't a decision's ID`)];
   }
-  const { id, slugText, bracketed } = read;
-  const item = items.get(id.id);
-  if (item === undefined) {
-    return [bad(sub, `names ${id.id}, but no item has that ID`)];
+  const found = lookup.find(read);
+  if ('problem' in found) {
+    return [bad(sub, found.problem)];
   }
-  if (item.section !== 'decisions') {
+  const { id, prefix, bracketed, bareId } = read;
+  const [first] = found.matches;
+  if (first === undefined) {
+    return [bad(sub, `names ${id.id}, but ${missingId(read, found)}`)];
+  }
+  if (first.item.section !== 'decisions') {
     return [bad(sub, `names ${id.id}, which isn't a decision`)];
   }
-  const slug = slugText === undefined ? undefined : readSlug(slugText);
-  if (slugText !== undefined && item.slug !== undefined && slug?.slug !== item.slug) {
-    return [slugMismatch(sub.value, item, sub.line)];
+  if (first.scope.ancestors.some((scope) => scope.plan === lookup.origin.plan)) {
+    return [bad(sub, `names a decision below this plan. Settle it here or move the item to ${first.scope.plan}`)];
   }
-  const varied =
-    !bracketed && slugText === undefined
-      ? []
-      : [`"${sub.key}: ${sub.value}" reads fine; the usual form is the bare ID: - ${sub.key}: ${id.id}`];
-  return [...id.notes, ...varied].map((note) => finding('alternate-form', sub.line, note));
+  if (found.target === undefined) {
+    return [slugMismatch(sub.value, read, found, sub.line)];
+  }
+  const { scope, item } = found.target;
+  onTarget(scope.plan);
+  const notes = nameNotes(read);
+  const self = prefix !== '' && scope.plan === lookup.origin.plan;
+  if (bracketed || !bareId || self || read.pathSpace) {
+    // Dropping the slug can redirect a reference to a nearer Decision with the same ID.
+    let name = `${self ? '' : prefix}${id.id}`;
+    if (first.scope.plan !== scope.plan) {
+      const path = rootedPrefix(scope);
+      name = path === undefined ? `${id.id} (${item.slug ?? ''})` : `${path}${id.id}`;
+    }
+    const form = name === id.id ? 'the bare ID: ' : '';
+    notes.push(`"${sub.key}: ${sub.value}" reads fine; the usual form is ${form}- ${sub.key}: ${name}`);
+  }
+  return notes.map((note) => finding('alternate-form', sub.line, note));
 };
 
-/** Checks every `superseded-by:` and `resolved-by:`: each names a decision, by its bare ID. */
-export const references = (items: readonly Item[], byId: Lookup): Finding[] =>
+/** Check references once and associate successful lookups with the item that declares them. */
+export const references = (
+  items: readonly Item[],
+  lookup: Lookup,
+  onTarget?: (item: Item, plan: string) => void,
+): Finding[] =>
   items.flatMap((item) =>
-    item.subLines.filter(isReference).flatMap((sub) => reference(sub, byId)),
+    item.subLines.filter(isReference).flatMap((sub) => reference(sub, lookup, (plan) => onTarget?.(item, plan))),
   );

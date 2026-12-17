@@ -1,56 +1,81 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "keyframes context --json",
-  "description": "What `keyframes context --json` writes: the plan's Principles, Constraints, Scenarios, optionally active Decisions, and Taste, each path given with the Map parts it meets, those parts, and the counts `check` would report. Items and parts are the report's items, under the same names. Within a schema_version, fields are only ever added, so a reader should ignore a field it doesn't know.",
-  "type": "object",
-  "required": [
-    "schema_version",
-    "plan",
-    "items",
-    "paths",
-    "parts",
-    "errors",
-    "warnings"
-  ],
-  "properties": {
-    "schema_version": {
-      "const": 1
-    },
-    "plan": {
-      "description": "The plan's name in the repo root, as the root spells it.",
-      "type": "string"
-    },
-    "items": {
-      "description": "The items that print: Principles, Constraints, Scenarios, optionally active Decisions, and Taste, in that order, each section's items in line order.",
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/item"
+  "description": "One plan uses v1. With multiple plans, read every v2 scope in order and keep its IDs local. Within a version, ignore unknown fields.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["schema_version", "plan", "items", "paths", "parts", "errors", "warnings"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "plan": { "type": "string" },
+        "items": { "$ref": "#/$defs/standing" },
+        "paths": { "$ref": "#/$defs/paths" },
+        "parts": { "$ref": "#/$defs/parts" },
+        "errors": { "$ref": "#/$defs/count" },
+        "warnings": { "$ref": "#/$defs/count" }
       }
+    },
+    {
+      "type": "object",
+      "required": ["schema_version", "plan", "paths", "scopes", "errors", "warnings"],
+      "properties": {
+        "schema_version": { "const": 2 },
+        "plan": {
+          "description": "The filename of the invocation plan.",
+          "type": "string"
+        },
+        "paths": {
+          "description": "Normalized paths from the invocation directory, once each in input order.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "scopes": {
+          "description": "All selected plans, once each in Map order with the root first. Top-level errors and warnings sum these scopes.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/scope" }
+        },
+        "errors": { "$ref": "#/$defs/count" },
+        "warnings": { "$ref": "#/$defs/count" }
+      }
+    }
+  ],
+  "$defs": {
+    "scope": {
+      "type": "object",
+      "required": ["plan", "items", "paths", "parts", "errors", "warnings"],
+      "properties": {
+        "plan": {
+          "description": "The plan relative to the invocation directory. Its items apply only within the plan's directory.",
+          "type": "string"
+        },
+        "part": {
+          "description": "The slash-separated part name from the project root when unambiguous.",
+          "type": "string"
+        },
+        "items": { "$ref": "#/$defs/standing" },
+        "paths": { "$ref": "#/$defs/paths" },
+        "parts": { "$ref": "#/$defs/parts" },
+        "errors": { "$ref": "#/$defs/count" },
+        "warnings": { "$ref": "#/$defs/count" }
+      }
+    },
+    "standing": {
+      "description": "Principles, Constraints, Scenarios, optionally active Decisions, and Taste, in that order, each section's items in line order.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/item" }
     },
     "paths": {
-      "description": "One entry for each path given, in the order given, a repeat listed once where it first appears. Empty with no paths.",
+      "description": "The input paths meeting this plan's scope, once each in input order. Empty with no paths.",
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/path"
-      }
+      "items": { "$ref": "#/$defs/path" }
     },
     "parts": {
       "description": "Every Map part some path meets, once, in Map order. Empty with no paths.",
       "type": "array",
-      "items": {
-        "$ref": "#/$defs/item"
-      }
+      "items": { "$ref": "#/$defs/item" }
     },
-    "errors": {
-      "description": "The errors `check` would report on the plan.",
-      "$ref": "#/$defs/count"
-    },
-    "warnings": {
-      "description": "The warnings `check` would report on the plan.",
-      "$ref": "#/$defs/count"
-    }
-  },
-  "$defs": {
     "count": {
       "type": "integer",
       "minimum": 0
@@ -139,7 +164,7 @@
           "type": "string"
         },
         "paths": {
-          "description": "A Map part's paths, each in its usual form; a directory ends in /.",
+          "description": "A Map part's paths relative to the declaring plan’s directory. A directory ends in /.",
           "type": "array",
           "items": {
             "type": "object",
@@ -174,7 +199,7 @@
                 "$ref": "#/$defs/result"
               },
               "path": {
-                "description": "The normalized repo path declared by a file pointer, when usable.",
+                "description": "The normalized path relative to the declaring plan’s directory, when usable.",
                 "type": "string"
               }
             }
@@ -198,6 +223,9 @@
           "description": "The decision that settled this question or idea, by its ID, or the value as written when it names none.",
           "type": "string"
         },
+        "plan": { "type": "string" },
+        "resolved_by_plan": { "type": "string" },
+        "superseded_by_plan": { "type": "string" },
         "asked": {
           "type": "string",
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"

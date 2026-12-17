@@ -1,11 +1,10 @@
+import { posix } from 'node:path';
+
 import type { Context } from '../context/index.js';
 import { itemJson } from './json.js';
 
 /** An item as the context carries it. */
 type Item = Context['items'][number];
-
-/** The context JSON's version, apart from the report's. Within a version, fields are only ever added. */
-const SCHEMA_VERSION = 1;
 
 /** The headings the text prints, by section, in the order the items come. */
 const HEADINGS: Readonly<Record<string, string>> = {
@@ -23,8 +22,9 @@ const indented = (text: string, indent: string): string => text.split('\n').join
 const named = (item: Item): string => (item.slug === undefined ? item.id : `${item.id} (${item.slug})`);
 
 /** An item and the sub-lines it has, in their usual form; a planned pointer keeps its `(new)`. */
-const itemLines = (item: Item, brief: boolean): string[] => {
-  const lead = `- **${named(item)}**: ${indented(item.text, '  ')}`;
+const itemLines = (item: Item, brief: boolean, prefix?: string): string[] => {
+  const label = prefix === undefined ? named(item) : `[${prefix}${named(item)}]`;
+  const lead = `- **${label}**: ${indented(item.text, '  ')}`;
   if (brief) {
     return [lead];
   }
@@ -37,15 +37,17 @@ const itemLines = (item: Item, brief: boolean): string[] => {
 };
 
 /**
- * Renders a context as markdown, ready to paste into a prompt: a `##` heading for each section
- * that has items, with its items beneath it, then a `## Paths` section when paths were given, one
- * line for each naming the parts it meets, or `none`. A plan with no such items and no paths
- * prints nothing at all.
+ * Each scope keeps its own item and Map IDs. With several scopes, label the directory
+ * and prefix citations from the root whenever the plan has an unambiguous name.
  */
-export const renderContextText = (context: Context, brief = false): string => {
+const scopeText = (context: Context, brief: boolean, index?: number): string => {
+  const level = index === undefined ? '##' : '###';
+  const prefix = index === 0 ? '/' : index === undefined || context.part === undefined ? undefined : `/${context.part}/`;
   const sections = Object.entries(HEADINGS).flatMap(([section, heading]) => {
     const items = context.items.filter((item) => item.section === section);
-    return items.length === 0 ? [] : [[`## ${heading}`, '', ...items.flatMap((item) => itemLines(item, brief))].join('\n')];
+    return items.length === 0 ? [] : [
+      [`${level} ${heading}`, '', ...items.flatMap((item) => itemLines(item, brief, prefix))].join('\n'),
+    ];
   });
   const parts = new Map(context.parts.map((part) => [part.id, named(part)]));
   const paths = context.paths.map(({ path, parts: met, constraints }) => {
@@ -53,22 +55,40 @@ export const renderContextText = (context: Context, brief = false): string => {
     const extra = constraints === undefined ? '' : ` · constraints: ${constraints.join(', ') || 'none'}`;
     return `- ${path}: ${names}${extra}`;
   });
-  const all = [...sections, ...(paths.length === 0 ? [] : [['## Paths', '', ...paths].join('\n')])];
-  return all.length === 0 ? '' : `${all.join('\n\n')}\n`;
+  const part = context.part === undefined ? '' : ` · /${context.part}`;
+  const title = index === undefined ? [] : [`## ${context.plan}${part} · applies under ${posix.dirname(context.plan)}/`];
+  return [...title, ...sections, ...(paths.length === 0 ? [] : [[`${level} Paths`, '', ...paths].join('\n')])].join('\n\n');
 };
 
+/** Render the selected plans in order, keeping a single plan's markdown unchanged. */
+export const renderContextText = (context: Context, brief = false): string => {
+  const body = context.scopes === undefined
+    ? scopeText(context, brief)
+    : context.scopes.map((scope, index) => scopeText(scope, brief, index)).join('\n\n');
+  return body === '' ? '' : `${body}\n`;
+};
+
+/** The JSON fields shared by a single plan and the plans in a scoped context. */
+const scopeJson = (scope: Context) => ({
+  plan: scope.plan,
+  part: scope.part,
+  items: scope.items.map(itemJson),
+  paths: scope.paths,
+  parts: scope.parts.map(itemJson),
+  errors: scope.errors,
+  warnings: scope.warnings,
+});
+
 /**
- * Renders a context as one JSON object, the shape `schema/context.schema.json` describes. Items and
- * parts are the report's items, under the same names in the same order, and a field an item
- * doesn't have is left out rather than written as null.
+ * A v1 reader cannot disambiguate IDs from different plans. Use v2 only when the
+ * consumer needs several scopes to see every applicable instruction.
  */
 export const renderContextJson = (context: Context): string => {
-  const json = {
-    schema_version: SCHEMA_VERSION,
+  const json = context.scopes === undefined ? { schema_version: 1, ...scopeJson(context) } : {
+    schema_version: 2,
     plan: context.plan,
-    items: context.items.map(itemJson),
-    paths: context.paths,
-    parts: context.parts.map(itemJson),
+    paths: context.paths.map(({ path }) => path),
+    scopes: context.scopes.map(scopeJson),
     errors: context.errors,
     warnings: context.warnings,
   };

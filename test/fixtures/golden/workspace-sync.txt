@@ -1,0 +1,20 @@
+keyframes.md
+
+parent        ../../keyframes.md · M1 (sync)
+intent        yes
+map           1 part · 1 path · 1 with a plan
+constraints   1 · 1 with resolved file pointers
+decisions     1 · 1 active · 1 with resolved file pointers
+questions     2 · 1 open · 1 resolved · 1 dated · earliest 2026-12-10
+words         91 of 250
+budgets       words 250 (D1; default 2000)
+
+queue/keyframes.md · sync/M1 (queue)
+
+intent        yes
+constraints   1 · 1 planned
+scenarios     1 · 1 review only
+taste         1
+words         47 of 2000
+
+no findings

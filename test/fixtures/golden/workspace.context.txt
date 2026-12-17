@@ -1,0 +1,60 @@
+## keyframes.md · applies under ./
+
+### Principles
+
+- **[/P1 (local-first)]**: Keep a copy of every note on this device.
+
+### Constraints
+
+- **[/C1 (private)]**: Never log a note.
+
+### Decisions
+
+- **[/D1 (format)]**: Use UTF-8.
+
+### Paths
+
+- packages/sync/queue/: M1 (sync) · constraints: none
+- packages/editor/: M2 (editor) · constraints: none
+
+## packages/sync/keyframes.md · /sync · applies under packages/sync/
+
+### Constraints
+
+- **[/sync/C1 (ordered)]**: Send batches in order.
+
+### Decisions
+
+- **[/sync/D1 (batches)]**: Batch at most ten edits.
+
+### Paths
+
+- packages/sync/queue/: M1 (queue) · constraints: C1
+
+## packages/sync/queue/keyframes.md · /sync/queue · applies under packages/sync/queue/
+
+### Constraints
+
+- **[/sync/queue/C1 (fifo)]**: Deliver the oldest change first.
+
+### Scenarios
+
+- **[/sync/queue/S1 (replay)]**: Pending changes survive a restart.
+
+### Taste
+
+- **[/sync/queue/T1 (quiet)]**: Show a short status line.
+
+### Paths
+
+- packages/sync/queue/: none · constraints: C1
+
+## packages/editor/keyframes.md · /editor · applies under packages/editor/
+
+### Decisions
+
+- **[/editor/D1 (diff)]**: Record each edit as a patch.
+
+### Paths
+
+- packages/editor/: none · constraints: none

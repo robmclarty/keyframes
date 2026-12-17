@@ -1,7 +1,8 @@
-/** What's at a path: a file and its size in bytes, a directory, or something that resolves outside the repo. */
+/** What's at a path, including links that escape the scope or loop. */
 export type Stat =
   | { readonly kind: 'file'; readonly size: number }
   | { readonly kind: 'directory' }
+  | { readonly kind: 'loop' }
   | { readonly kind: 'outside' };
 
 /**
@@ -9,6 +10,12 @@ export type Stat =
  * through this, so tests run against an in-memory repo and every repo checks case the same way.
  */
 export type Repo = {
+  /** Paths in this view are relative to a part's plan instead of the project root. */
+  readonly scoped: boolean;
+  /** A strict descendant rooted at its physical directory, with its canonical relative path. */
+  readonly scope: (path: string) => { readonly path: string; readonly repo: Repo } | undefined;
+  /** Whether a directory entry is a link, for incidental discovery. */
+  readonly isLink: (path: string) => boolean;
   /** What's at `path` with exactly this case, found by reading directory entries, or nothing. */
   readonly stat: (path: string) => Stat | undefined;
   /** The names in a directory as the repo spells them, sorted, or undefined with no directory. */
@@ -30,3 +37,15 @@ export const exactStat =
     );
     return found ? look(path) : undefined;
   };
+
+/** An incidental directory or move candidate may be private. Required plans still go through the ordinary reader. */
+export const probe = <T>(read: () => T): T | undefined => {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM')) {
+      return undefined;
+    }
+    throw error;
+  }
+};

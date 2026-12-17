@@ -5,7 +5,7 @@
 Every project carries intent that never gets written down in one place: why it exists, what
 matters, what must never happen, how it should feel. Left unwritten, it drifts: each agent and
 harness in a repo fills the gap its own way, and someone catches it late, in review, after the
-rework and the tokens are spent. keyframes is one short markdown file where people write that
+rework and the tokens are spent. keyframes starts with one short markdown file where people write that
 down, so that others, human or agent, can work from it and refine it.
 
 - **For:** solo builders and small teams who work alongside coding agents.
@@ -76,8 +76,11 @@ down, so that others, human or agent, can work from it and refine it.
 - **S3 (agent-cites)**: An agent working in a repo with the snippet cites the items it relied on.
   - held-by: review
 - **S4 (context-for-paths)**: A harness runs `context` with the paths a step touches and gets
-  the plan's principles, constraints, scenarios and taste, with the Map parts each path meets.
+  each applicable plan's principles, constraints, scenarios and taste, with the Map parts each path meets.
   - held-by: file:test/e2e/context.test.ts#"context for paths"
+- **S5 (split-plan)**: Someone splits an over-budget plan, maps the part and cites the root
+  from it. Both checks pass within budget without losing intent or agent instructions.
+  - held-by: file:test/e2e/split-plan.test.ts#"split plan"
 
 ## Decisions
 
@@ -114,7 +117,7 @@ down, so that others, human or agent, can work from it and refine it.
   should be.
   - because: the owner would rather put plans into projects as time allows than run a measured
     trial.
-- **D11 (context-now)**: Build `keyframes context [path…]` now, reading the root plan the way
+- **D11 (context-now)**: Build `keyframes context [path…]` now, reading the root and applicable parts as
   `check` does.
   - because: runciter's keyframes pack section is the use [D10 (close-without-pilots)] waits
     for, and without a verb every reader parses `check --json` and picks the sections itself.
@@ -136,6 +139,18 @@ down, so that others, human or agent, can work from it and refine it.
   - because: where a target lives is a fact about the tree, not intent
     [P1 (people-own-it)], and a check an agent can break but not mend gets routed around
     [P6 (constrain-not-block)].
+- **D15 (map-is-the-index)**: Follow Map directories to plans. Look for strays only directly
+  below plans and beside or directly below mapped paths.
+  - because: wider searches take in unrelated projects.
+- **D16 (cite-by-part)**: Bare citations match ID and slug here, then upward. `[sync/C2 (ordered)]`
+  starts at the nearest Map naming sync. A leading `/` starts at the root.
+  - because: siblings can cite each other without complicating ordinary root citations.
+- **D17 (parts-add)**: Inside its directory a part adds to enclosing plans and overrides none.
+  No Decision below can settle or supersede an item here.
+  - because: the root must hold everywhere.
+- **D18 (one-plan-one-way)**: All plans share grammar, sections, budget defaults and checks.
+  Each may have its own Principles.
+  - because: a part can leave without changing formats.
 
 ## Taste
 
@@ -152,6 +167,8 @@ down, so that others, human or agent, can work from it and refine it.
   - resolved-by: D5
 - **Q3 (map-vs-code)**: Is checking the Map against the code the next thing to build?
   - resolved-by: D10
+- **Q4 (wide-part)**: Would a part spanning directories need one plan, and where?
+- **Q5 (stray-walk)**: Do enough strays escape notice to justify searching the whole tree?
 
 ## Ideas
 

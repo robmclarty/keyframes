@@ -136,6 +136,23 @@ describe('the example plans in the docs', () => {
   });
 
   test.each(cases)('%s checks the way the comment above it says', (_, fence) => {
+    if (fence.above === '<!-- check: scoped -->') {
+      expect(fence.body).toBe(examples('scoped-plans.md')[0]?.body);
+      const text = doc('inkwell_keyframes.md');
+      const tree = memoryRepo({
+        ...INKWELL,
+        'keyframes.md': text,
+        'src/sync/keyframes.md': fence.body,
+        'src/sync/queue/': '',
+        'src/sync/apply/': '',
+        'src/sync/test/order.test.ts': '// in order',
+      });
+      const workspace = check({ name: 'keyframes.md', text }, tree);
+      expect(workspace.total).toEqual({ errors: 0, warnings: 0, notes: 0 });
+      expect(workspace.parts).toMatchObject([{ part: 'sync', words: { count: 189 } }]);
+      expect(doc('getting-started.md')).toContain(`${String(workspace.words.count)} and 189 words`);
+      return;
+    }
     const report = checked(fence.body);
     expect(report.findings.map(({ code }) => code).toSorted()).toEqual(expected(fence.above));
   });
@@ -255,7 +272,7 @@ describe('docs/format.md and the spec agree', () => {
     const codes = (text: string, heading: string): string[][] =>
       table(text, heading).map(([code = '', severity = '']) => [code.replaceAll('`', ''), severity]);
     const format = codes(doc('format.md'), '### Findings');
-    expect(format).toHaveLength(30);
+    expect(format).toHaveLength(33);
     expect(format).toEqual(codes(SPEC, '### Findings'));
     for (const [code = '', severity] of format) {
       expect(finding(code as Code, 1, '').severity).toBe(severity);

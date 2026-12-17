@@ -53,8 +53,8 @@ const resolveHeld = (item: Item, repo: Repo, find: FindMoved): Held => {
 export const resolvePointers = (
   items: readonly Item[],
   repo: Repo,
+  map = resolvePaths(items, repo),
 ): { readonly links: readonly Links[]; readonly findings: readonly Finding[] } => {
-  const map = resolvePaths(items, repo);
   const pointed = items
     .filter((item) => HELD.has(item.section))
     .flatMap((item) => item.subLines.filter((sub) => sub.key === 'held-by').flatMap(pointedAt));

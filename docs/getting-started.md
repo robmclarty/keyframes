@@ -9,14 +9,13 @@ covers everything to do with agents.
 
 Start with a file and a check.
 
-- **`keyframes.md`** is one short markdown file at the root of your repo. People use it to write
+- **`keyframes.md`** starts as a short markdown file at the root of your repo. People use it to write
   down the intent behind the project: why it exists, what must always hold, what's been decided
   and why, what's still open, and how it should feel. Intent is prose. Everything else is a list
   of short items, each with an ID and a slug such as `C1 (one-writer)`, so people and agents can
   cite them.
-- **`keyframes check`** reads that file against itself and against the repo, and reports
-  whatever doesn't hold together, each finding with its fix. It gives the same answer on every
-  machine.
+- **`keyframes check`** checks that file and [any plans its Map reaches](#when-it-outgrows-one-file)
+  against the repo. Each finding includes a fix. The answer is the same on every machine.
 
 The file gives agents and new people the context the code can't. The check tells you when the
 plan has lost track of the repo, so it stays worth reading.
@@ -53,6 +52,7 @@ get the same answer from the same files, add `@robmclarty/keyframes` as an exact
 commit your lockfile. For the hook and gate examples below, pick a build whose `--help`
 lists `cite` and `context --brief`. Check your local installation from the repo root with
 `node ./node_modules/@robmclarty/keyframes/bin/keyframes.js --help`.
+The scoped examples require v0.5.0 or later.
 
 ## Start the file
 
@@ -65,7 +65,7 @@ keyframes init
 section is there, each with a note and an example inside an HTML comment, so none of it counts
 yet. It never overwrites a plan that's already there.
 
-Then it points to this guide for [session hooks](#start-each-session-with-the-rules) and
+For a standalone project it points to this guide for [session hooks](#start-each-session-with-the-rules) and
 [temporary budgets](#give-a-young-plan-room). It prints a short snippet to paste when you
 [tell your agents](#tell-your-agents), and [agents.md](agents.md) carries it too.
 
@@ -126,8 +126,8 @@ agent, would get wrong without being told. In most projects that's:
   - owner: Sync team
 ```
 
-- **The ID**, `C1`, is the section's letter and a number. Never reuse a number, even after you
-  delete its item, so an old citation can't land on a new item.
+- **The ID**, `C1`, is the section's letter and a number. Never reuse a number in the same
+  section of the same plan, even after deleting its item. A new plan has its own IDs.
 - **The slug**, `one-writer`, is a short name in lowercase words joined by hyphens.
 - **Sub-lines** sit two spaces in, written `- key: value`. `because:` goes on any item, and
   [format.md](format.md#items) lists the rest.
@@ -197,7 +197,7 @@ someone new can find their way and an agent knows where new code goes:
   - paths: src/api/handler.ts
 ```
 
-Paths are relative to the repo root and use `/`. A directory ends in `/`. Names match with exact
+Paths start at the plan's directory and use `/`. A directory ends in `/`. Names match with exact
 case on every OS, so a path that works on your laptop works in CI. [format.md](format.md#pointers)
 has the details of both kinds of sub-line.
 
@@ -282,14 +282,14 @@ already read at the start of a session: `AGENTS.md` for most agents, or `CLAUDE.
 Code, which can pull in `AGENTS.md` with a line `@AGENTS.md`. [agents.md](agents.md#where-it-goes)
 lists more, and shows the snippet in full. It's the same in every repo.
 
-It asks an agent to:
+The snippet gives the agent five instructions.
 
-- read the plan before it changes code;
-- stop and ask before it crosses a Constraint, and leave Decisions, Questions and Ideas for
-  people to change, settle or take up;
-- cite the items it relied on, in its summary or commit message;
-- propose plan changes for approval, except to fix pointers to targets it moves or renames;
-- run `keyframes check` after it changes anything the plan points at.
+- Read the root and each mapped plan above the files it changes.
+- Stop and ask before crossing a Constraint, and leave Decisions, Questions and Ideas for
+  people to change, settle or take up.
+- Cite the items it relied on in its summary or commit message.
+- Propose plan changes for approval, except to fix pointers to targets it moves or renames.
+- Run `keyframes check` after changing anything a plan points at.
 
 The snippet is guidance, and an agent can ignore it. Citations are how you see it working:
 
@@ -332,6 +332,10 @@ example above each item starts one bullet. D1 also cites C1 in its prose. Keep t
 instruction to read the full plan for reasons, open Questions and omitted sections. See the
 [agent guide](agents.md#at-session-start) for more options.
 
+At the root the hook includes only shared instructions. Once you know the files
+you'll change, ask for their context with `keyframes context src/sync/worker.ts --decisions`.
+It includes every applicable plan. Pass several paths together to get each plan once.
+
 ## Keep it in step
 
 A plan is worth reading only while it's true. `check` can't tell you whether it's true, but it
@@ -353,7 +357,7 @@ can tell you when it has lost track of the repo.
 
 ### Check citations outside the plan
 
-From the root, name only files whose citations refer to this plan. For the example above,
+From the root, name only files whose citations should resolve from there. For the example above,
 you might put `[C1 (one-writer)]` in a test comment and check it alongside agent instructions.
 
 ```sh
@@ -372,6 +376,11 @@ must be UTF-8 text without NUL, at most 1 MiB. A clean run is silent and exits 0
 Findings go to stdout and exit 1. An input problem goes to stderr and exits 2,
 with no partial findings. See [agent citations](agents.md#checking-agent-citations)
 for how to review suggestions.
+
+`cite` uses the plan in your working directory even when a selected file sits inside a
+different part. The same rule applies to stdin. In the [split below](#when-it-outgrows-one-file),
+use `[sync/C1 (ordered)]` at the root for the sync worker's local C1. For text checked from several
+places, `[/sync/C1 (ordered)]` always starts from the root Map.
 
 ### When check finds something
 
@@ -489,9 +498,13 @@ check.on('close', code => {
   process.exitCode = code === 0 || code === 1 ? code : 2;
   if (!report) return;
   process.stdout.write(report);
-  const { count, budget } = JSON.parse(report).words;
-  if (10 * count >= 9 * budget && count <= budget) {
-    console.error(`${budget - count} words left`);
+  const root = JSON.parse(report);
+  for (const plan of [root, ...(root.parts ?? [])]) {
+    const { count, budget } = plan.words;
+    if (10 * count >= 9 * budget && count <= budget) {
+      const label = root.parts ? `${plan.plan}: ` : '';
+      console.error(`${label}${budget - count} words left`);
+    }
   }
 });
 ```
@@ -522,14 +535,94 @@ Decision that adjusts the [budget](format.md#adjusting-a-budget):
   - budget: map 8
 ```
 
-Everyone who runs `check` then gets the same answer, and the report names each budget the plan
-changed and the Decision that changed it. `check --budget=map:8` does the same for one run,
-without touching the plan.
+The report names each adjustment and the Decision that made it. That Decision changes only
+its own plan. `check --budget=map:8` adjusts every checked plan for one run. Each plan also
+has a `depth` budget of two plans above it. A deeper split warns so you can consider moving
+the plan up a level or adjusting its budget.
 
-`keyframes check packages/sync` checks a part's plan alone. It treats that folder as the repo
-root, so the part's pointers and paths are relative to it. It can't cite the root plan yet: there,
-a citation to a root item is a `broken-citation`, so name root items in plain text, without
-brackets, for now.
+#### Give Inkwell's sync worker a plan
+
+Start with [Inkwell's full root plan](inkwell_keyframes.md). Its Map already gives the sync
+worker a name, `M3 (sync)`, and a directory, `src/sync/`. Only the worker writes to the store.
+That rule matters to everyone who could write to it, so keep C1 at the root. Put the
+worker's ordering rules and retry policy into its directory.
+
+Run `keyframes init src/sync` from the root. It names M3 and the plan that reaches it.
+If a plan above has no part reaching your directory, `init` can suggest a Map entry for
+you to review and add.
+It leaves your other plans untouched.
+
+Put the following plan in `src/sync/keyframes.md`. It assumes two subdirectories, `queue/`
+and `apply/`, and a local `test/order.test.ts` containing the words `in order`. If you're
+still writing the test, add `(new)` after the pointer.
+
+<!-- check: scoped -->
+
+```markdown
+# sync
+
+## Intent
+
+The sync worker is the only part of inkwell that writes the store [C1 (one-writer)] and the
+only part that talks to the relay [C2 (relay-is-blind)]. It stands alone because its rules are
+about ordering and retries, which matter to nobody outside this directory.
+
+## Principles
+
+- **P1 (log-wins)**: When the live state and the replayed log disagree, the log wins.
+  - because: the log is what every other device has already seen.
+
+## Map
+
+- **M1 (queue)**: Changes waiting to go out, in the order they were made.
+  - paths: queue/
+- **M2 (apply)**: Applying changes that arrive to the store.
+  - paths: apply/
+
+## Constraints
+
+- **C1 (ordered)**: Changes from one device apply in the order they were made.
+  - held-by: file:test/order.test.ts#"in order"
+- **C2 (idempotent)**: Applying the same change twice changes nothing.
+  - held-by: review
+
+## Decisions
+
+- **D1 (retry-backoff)**: A failed send waits twice as long each time, up to a minute, per
+  [P3 (boring-tech)].
+  - because: the relay fell over when every device retried at once.
+
+## Questions
+
+- **Q1 (batching)**: Should small changes share one payload, under [C5 (small-payloads)]?
+```
+
+The worker has its own C1. The slug in `[C1 (one-writer)]` still leads to the root's C1.
+Inside the root plan, cite the worker's C1 as `[sync/C1 (ordered)]`. Review citations
+when moving an item, update its local file pointers, then remove its old copy. If it
+needs a pointer outside the part's directory, reconsider where the item belongs.
+
+Run these commands from the root.
+
+```sh
+keyframes check --strict
+keyframes check src/sync --strict
+keyframes context src/sync/worker.ts --brief --decisions
+keyframes context src/sync/test/ --matches --json
+```
+
+The first check reports two plans, 715 and 189 words, with no findings. The second
+checks only the sync subtree. It shows `../../keyframes.md` as its parent and uses it
+for lookup. To catch a broken pointer in a sibling, check that sibling or run the root check.
+
+The worker's context includes `[/C1 (one-writer)]` and `[/sync/C1 (ordered)]`. In the
+JSON example, only sync's C1 points into `src/sync/test/`. The other standing instructions
+still appear. [Update context readers](agents.md#for-harness-authors) to handle version 2
+before adopting multiple plans.
+
+If a plan is missing from the report, check the Map. A directory path must lead
+directly to it and end in `/`. Give each planned scope its own Map item and a
+distinct slug. The checker warns about nearby stray plans but can miss deeper ones.
 
 ## Where next
 

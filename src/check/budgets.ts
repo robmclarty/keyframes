@@ -30,7 +30,7 @@ const SECTION_NAMES = [
 ] as const satisfies ReadonlyArray<keyof typeof SECTIONS>;
 
 /** Every budget's name on the command line: the whole file's words, one item's, then each section. */
-const NAMES = ['words', 'item', ...SECTION_NAMES] as const;
+const NAMES = ['words', 'item', ...SECTION_NAMES, 'depth'] as const;
 
 /** What a budget is named on the command line. */
 type BudgetName = (typeof NAMES)[number];
@@ -43,6 +43,7 @@ export type Budgets = Readonly<Record<BudgetName, number>>;
  * `budget:` line on a Decision, and `--budget` adjusts any of them for one run.
  */
 export const BUDGETS: Budgets = {
+  depth: 2,
   words: 2000,
   item: 60,
   principles: 7,
@@ -91,6 +92,15 @@ const isBudgetName = (name: string): name is BudgetName => NAMES.some((each) => 
 
 // A count: a whole number above zero.
 const COUNT = /^[1-9]\d*$/;
+
+/** Keep exact counts in both human-readable and JSON reports. */
+const countProblem = (count: string): string | undefined => {
+  if (!COUNT.test(count)) {
+    return 'a whole number above zero';
+  }
+  return Number.isSafeInteger(Number(count)) ? undefined : 'a count no greater than ' + String(Number.MAX_SAFE_INTEGER);
+};
+
 // What a finding shows as the usual form of a declaration.
 const USUAL = '- budget: map 8';
 
@@ -108,8 +118,9 @@ export const readBudgets = (
     if (!isBudgetName(name)) {
       return { problem: `"${name}" isn't a budget; the budgets are ${NAMES.join(', ')}` };
     }
-    if (rest.length > 0 || !COUNT.test(count)) {
-      return { problem: `"${pair.trim()}" needs a whole number above zero, as in ${name}:${String(BUDGETS[name])}` };
+    const problem = countProblem(rest.length > 0 ? '' : count);
+    if (problem) {
+      return { problem: `"${pair.trim()}" needs ${problem}, as in ${name}:${String(BUDGETS[name])}` };
     }
     budgets[name] = Number(count);
   }
@@ -130,9 +141,10 @@ const readPair = ({
     const shown = name === '' ? written : name;
     return { problem: `"${shown}" isn't a budget; the budgets are ${NAMES.join(', ')}; the usual form is ${USUAL}` };
   }
-  return COUNT.test(count)
-    ? { name, budget: Number(count) }
-    : { problem: `"${written}" needs a whole number above zero, as in - budget: ${name} ${String(BUDGETS[name])}` };
+  const problem = countProblem(count);
+  return problem
+    ? { problem: `"${written}" needs ${problem}, as in - budget: ${name} ${String(BUDGETS[name])}` }
+    : { name, budget: Number(count) };
 };
 
 /** The error for a pair whose budget an earlier pair already set, on this Decision or another. */
@@ -213,6 +225,7 @@ export const resolveBudgets = (items: readonly Item[], flag: BudgetOverrides = {
   const value = (name: BudgetName): number => flag[name] ?? declared.get(name)?.budget ?? BUDGETS[name];
   return {
     budgets: {
+      depth: value('depth'),
       words: value('words'),
       item: value('item'),
       principles: value('principles'),
@@ -293,6 +306,7 @@ export const overBudget = (
   items: readonly Item[],
   words: number,
   resolved: ResolvedBudgets,
+  depth = 0,
 ): Finding[] => {
   const { budgets, adjusted } = resolved;
   return [
@@ -304,6 +318,9 @@ export const overBudget = (
             `the plan has ${String(words)} words outside code and comments; the budget is ${String(budgets.words)}${setBy('words', adjusted)}`,
           ),
         ]
+      : []),
+    ...(depth > budgets.depth
+      ? [finding('over-budget', 1, `this plan is ${String(depth)} below the root; fold it into the plan above or adjust the depth budget of ${String(budgets.depth)}${setBy('depth', adjusted)}`)]
       : []),
     ...itemBudgets(items, budgets.item, setBy('item', adjusted)),
     ...sectionBudgets(lines, items, resolved),

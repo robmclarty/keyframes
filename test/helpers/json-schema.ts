@@ -11,6 +11,8 @@ export type Schema = {
   readonly required?: readonly string[];
   readonly properties?: Readonly<Record<string, Schema>>;
   readonly items?: Schema;
+  readonly minItems?: number;
+  readonly oneOf?: readonly Schema[];
   readonly const?: unknown;
   readonly enum?: readonly unknown[];
   readonly minimum?: number;
@@ -29,6 +31,8 @@ const KEYWORDS = new Set([
   'required',
   'properties',
   'items',
+  'minItems',
+  'oneOf',
   'const',
   'enum',
   'minimum',
@@ -89,6 +93,13 @@ export const validate = (value: unknown, schema: Schema, root: Schema = schema, 
     return [`${at} isn't ${String(schema.type)}`];
   }
   const errors: string[] = [];
+  if (schema.oneOf !== undefined) {
+    const branches = schema.oneOf.map((branch) => validate(value, branch, root, at));
+    const matches = branches.filter((branch) => branch.length === 0);
+    if (matches.length !== 1) {
+      errors.push(`${at} matches ${String(matches.length)} alternatives, expected exactly one`, ...branches.flat());
+    }
+  }
   if ('const' in schema && value !== schema.const) {
     errors.push(`${at} isn't ${JSON.stringify(schema.const)}`);
   }
@@ -101,10 +112,14 @@ export const validate = (value: unknown, schema: Schema, root: Schema = schema, 
   if (schema.pattern !== undefined && typeof value === 'string' && !new RegExp(schema.pattern, 'u').test(value)) {
     errors.push(`${at} doesn't match ${schema.pattern}`);
   }
-  if (isObject(value)) {
+  // With oneOf, each branch checks its own allowed keys.
+  if (isObject(value) && (schema.oneOf === undefined || schema.properties !== undefined || schema.required !== undefined)) {
     errors.push(...objectErrors(value, schema, at, root));
   }
   const { items } = schema;
+  if (Array.isArray(value) && schema.minItems !== undefined && value.length < schema.minItems) {
+    errors.push(`${at} needs at least ${String(schema.minItems)} entries`);
+  }
   if (Array.isArray(value) && items !== undefined) {
     errors.push(...value.flatMap((each, index) => validate(each, items, root, `${at}[${String(index)}]`)));
   }

@@ -17,6 +17,33 @@ const EMPTY = 'names no path; write one relative to the repo root, as in src/api
 
 /** Why a path that looks fine still can't be followed: it resolves outside the repo. */
 export const OUTSIDE = 'resolves outside the repo; paths stay inside it, relative to its root';
+export const LOOP = 'follows a link loop; fix the link or name the target directly';
+export const MISSING = "isn't in the repo";
+
+// Only the reason changes. Never rewrite a path, quoted text or suggested move in a diagnostic.
+const PART_PROBLEMS = new Map([
+  [ABSOLUTE, "is absolute; paths are relative to this plan's directory, as in src/api/"],
+  [PARENT, `has a ".." segment; paths stay inside this plan's directory`],
+  [EMPTY, "names no path; write one relative to this plan's directory, as in src/api/"],
+  [OUTSIDE, "resolves outside this plan's directory; point to a target inside it"],
+  [MISSING, "isn't in this plan's directory"],
+]);
+
+/** Explain a path problem relative to the directory the plan can actually see. */
+export const scopedProblem = (problem: string, scoped = true): string =>
+  scoped ? (PART_PROBLEMS.get(problem) ?? problem) : problem;
+
+/** Context validates its arguments before it can know which kind of plan it will read. */
+export const contextProblem = (problem: string): string => {
+  const base = "the repo root or the current part's plan directory";
+  if (problem === ABSOLUTE) {
+    return `is absolute; paths are relative to ${base}, as in src/api/`;
+  }
+  if (problem === PARENT) {
+    return `has a ".." segment; paths stay inside ${base}`;
+  }
+  return scopedProblem(problem);
+};
 
 /** `text` without one pair of backticks around it, which a pointer or path may have. */
 const unticked = (text: string): string =>

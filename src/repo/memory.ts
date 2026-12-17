@@ -38,5 +38,18 @@ export const memoryRepo = (files: Readonly<Record<string, string | Uint8Array>>)
     }
     return body;
   };
-  return { stat: exactStat(list, look), list, read };
+  const view = (prefix: string): Repo => {
+    const at = (path: string): string => prefix && path ? `${prefix}/${path}` : prefix || path;
+    const names = (path: string) => list(at(path));
+    const stat = exactStat(names, (path) => look(at(path)));
+    return {
+      scoped: prefix !== '',
+      stat,
+      list: names,
+      read: (path) => read(at(path)),
+      scope: (path) => stat(path)?.kind === 'directory' ? { path, repo: view(at(path)) } : undefined,
+      isLink: () => false,
+    };
+  };
+  return view('');
 };

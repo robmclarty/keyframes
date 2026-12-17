@@ -11,7 +11,7 @@ import { renderContextJson, renderContextText } from '../../src/report/index.js'
 
 // Each golden case is a real tree in test/fixtures/golden/<case>/, with the reports `check` must
 // write for it beside the tree, as <case>.txt and <case>.json, and the context for some paths as
-// <case>.context.txt and <case>.context.json. "findings" holds every finding but
+// <case>.context.txt and <case>.context.json. "findings" holds every single-plan finding but
 // two: file-too-large, which needs a file over 1 MiB, so src/repo's tests cover it in memory
 // instead, and unclosed-comment, since a comment left open would hide the unclosed-fence the plan
 // ends on, so src/scan's tests cover it.
@@ -62,7 +62,7 @@ describe('golden reports', () => {
     expect(check('clean', '--strict').code).toBe(0);
   });
 
-  test('the findings plan has every code but file-too-large and unclosed-comment, in report order', () => {
+  test('the findings plan has every single-plan code but file-too-large and unclosed-comment, in report order', () => {
     const { findings } = JSON.parse(golden('findings.json')) as {
       findings: { line: number; severity: string; code: string }[];
     };

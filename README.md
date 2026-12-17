@@ -9,9 +9,10 @@ drawn to fit. Every project has keyframes of its own: why it exists, what matter
 always hold, and how it should feel. They usually live in people's heads, chat threads and stale
 READMEs, where new people piece them together slowly and agents never see them at all.
 
-keyframes is one short markdown file, `keyframes.md`, where people write that intent down. Other
-people can build on it and refine it, and agents can read it and be guided by it. A small CLI
-keeps the file consistent and checks whatever can be checked, the same way every time.
+keyframes starts with one short markdown file, `keyframes.md`, where people write that intent
+down. Keep shared rules at the root. When one part needs more detail, give it a plan of its
+own beside its code. The root Map leads people and agents to each part, and a small CLI checks
+the plans together.
 
 It sits beside the files agents already read. `AGENTS.md` says how to work in a repo: setup,
 commands, style. A skill's `SKILL.md` says how to do one kind of task. `keyframes.md` says why
@@ -48,13 +49,13 @@ items cite, as in `[C3 (one-writer)]`:
 - **Agents read it.** A short snippet in `AGENTS.md`, or whatever file your agents read, tells
   them to read the plan before changing code, to stop before crossing a constraint, to leave
   questions and ideas to people, and to cite the items they relied on.
-- **`keyframes check`** checks structure, citations inside the plan and pointers into the repo.
+- **`keyframes check`** follows the Map and checks structure, citations and file pointers.
   A resolved file pointer means the file and any quoted text exist. Your runner knows which
   tests ran. Use `check --json` to match pointer paths to its jobs.
 - **`keyframes cite`** checks full citations in [files you choose](docs/getting-started.md#check-citations-outside-the-plan)
   or on stdin, including comments and commit messages.
-- **`keyframes context`** prints Principles, Constraints, Scenarios and Taste with the Map
-  parts each path meets. Try `keyframes context --brief --decisions` in a
+- **`keyframes context`** prints each applicable plan's Principles, Constraints, Scenarios
+  and Taste with the Map parts each path meets. Try `keyframes context --brief --decisions` in a
   [session hook](docs/agents.md#at-session-start) or `keyframes context --matches src/` to see
   which Constraints point into `src/`.
 
@@ -72,12 +73,25 @@ on every machine. When `check` finds something, a person decides what needs to c
      └──────── findings ◄───────────┘
 ```
 
+## When the plan grows
+
+Suppose the root Map names `src/sync/` as `M3 (sync)`. Put the worker's retry policy in
+`src/sync/keyframes.md`. It applies inside that directory, alongside every rule above it.
+The worker's plan can cite the root's `[C3 (one-writer)]`. The root can cite the worker's
+`[sync/D1 (retry-backoff)]`.
+
+Run `keyframes check src/sync` to check that subtree and `keyframes check` from the root
+to check the whole project. Use `keyframes context src/sync/worker.ts` to read both scopes.
+See the [worked split](docs/getting-started.md#when-it-outgrows-one-file) and
+[JSON migration guidance](docs/agents.md#for-harness-authors).
+
 ## Status
 
 The prototype is built and closed. Work since then draws on experience using plans in projects.
 
 - [`docs/getting-started.md`](docs/getting-started.md) walks through a first plan: writing it,
   pointing it at the repo, telling your agents and keeping it in step.
+- [`docs/scoped-plans.md`](docs/scoped-plans.md) describes scoped plans in v0.5.0.
 - [`keyframes.md`](keyframes.md) is this repo's own plan, and its gate runs
   `keyframes check --strict` on it.
 - [`docs/prototype.md`](docs/prototype.md) is the spec the prototype was built to: the format,

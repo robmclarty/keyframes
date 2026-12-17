@@ -452,7 +452,7 @@
       "line": 63,
       "severity": "error",
       "code": "bad-budget",
-      "message": "\"parts\" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8"
+      "message": "\"parts\" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas, depth; the usual form is - budget: map 8"
     },
     {
       "line": 67,

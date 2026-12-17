@@ -1,6 +1,6 @@
 import type { Item } from '../items/index.js';
 import { finding, type Finding } from '../scan/index.js';
-import { OUTSIDE, pathNote, readClaim, readPath, shown, type Path } from './paths.js';
+import { LOOP, MISSING, OUTSIDE, pathNote, readClaim, readPath, scopedProblem, shown, type Path } from './paths.js';
 import type { Result } from './pointers.js';
 import type { Repo } from './repo.js';
 
@@ -19,8 +19,12 @@ const resolvePath = (
 ): readonly [Result, readonly Finding[]] => {
   const name = shown(path);
   const stat = repo.stat(path.path);
-  if (stat?.kind === 'outside') {
-    return ['broken', [finding('bad-pointer', line, `${name} ${OUTSIDE}`)]];
+  if (stat?.kind === 'outside' || stat?.kind === 'loop') {
+    const why = stat.kind === 'outside' ? scopedProblem(OUTSIDE, repo.scoped) : LOOP;
+    return ['broken', [finding('bad-pointer', line, `${name} ${why}`)]];
+  }
+  if (path.directory && stat?.kind === 'directory' && !repo.scope(path.path)) {
+    return ['broken', [finding('bad-pointer', line, `${name} leads back to this plan; name a directory below it`)]];
   }
   const found = stat?.kind === (path.directory ? 'directory' : 'file');
   if (planned) {
@@ -33,7 +37,7 @@ const resolvePath = (
   }
   const why =
     stat === undefined
-      ? `isn't in the repo; fix the path, or add "(new)" if it's planned`
+      ? `${scopedProblem(MISSING, repo.scoped)}; fix the path, or add "(new)" if it's planned`
       : path.directory
         ? `is a file, not a directory; drop its trailing "/"`
         : `is a directory; end it with "/" to claim the directory`;
@@ -65,17 +69,17 @@ const overlaps = (claims: readonly Claim[]): Finding[] =>
 
 /** One path as a part writes it, resolved: its link, what it finds, and its claim for path-overlap. */
 const resolveWritten = (
-  written: string,
+  text: string,
+  planned: boolean,
   id: string,
   line: number,
   repo: Repo,
 ): { readonly link: PathLink; readonly findings: readonly Finding[]; readonly claim?: Claim } => {
-  const { text, planned } = readClaim(written);
   const path = readPath(text);
   if ('problem' in path) {
     return {
       link: { path: text, line, result: 'broken' },
-      findings: [finding('bad-pointer', line, `"${text}" ${path.problem}`)],
+      findings: [finding('bad-pointer', line, `"${text}" ${scopedProblem(path.problem, repo.scoped)}`)],
     };
   }
   const [result, findings] = resolvePath(path, planned, repo, line);
@@ -87,6 +91,27 @@ const resolveWritten = (
   };
 };
 
+/** The comma-separated claims in a Map entry, retaining the original line for each. */
+const claims = (item: Item) => item.subLines.find((each) => each.key === 'paths')?.parts
+  .flatMap((part) => part.text.split(',').filter((text) => text.trim() !== '')
+    .map((text) => ({ ...readClaim(text), line: part.line })));
+
+/** Physical directories an ancestor can prove it names, in Map order. */
+export const mappedDirectories = (items: readonly Item[], repo: Repo) =>
+  items.flatMap((item) => (claims(item) ?? []).flatMap(({ text }) => {
+    const path = readPath(text);
+    if ('problem' in path || !path.directory) {
+      return [];
+    }
+    try {
+      const child = repo.scope(path.path);
+      return child ? [{ item, path: child.path }] : [];
+    } catch {
+      // An inaccessible claim cannot establish a connection or invalidate a different one.
+      return [];
+    }
+  }));
+
 /**
  * Resolves every Map part's `paths:`: each path must exist and be the kind it claims, a file or a
  * directory ending in `/`, unless it's `(new)`. Two parts claiming one path, or one inside the
@@ -95,16 +120,21 @@ const resolveWritten = (
 export const resolvePaths = (
   items: readonly Item[],
   repo: Repo,
+  defer?: (item: Item, path: string) => boolean,
 ): { readonly links: ReadonlyMap<Item, readonly PathLink[]>; readonly findings: readonly Finding[] } => {
   const resolved = items.flatMap((item) => {
-    const sub = item.subLines.find((each) => each.key === 'paths');
-    const paths = (sub?.parts ?? []).flatMap((part) =>
-      part.text
-        .split(',')
-        .filter((written) => written.trim() !== '')
-        .map((written) => resolveWritten(written, item.id, part.line, repo)),
-    );
-    return sub === undefined ? [] : [[item, paths] as const];
+    const paths = claims(item)?.flatMap(({ text, planned, line }) => {
+      try {
+        return [resolveWritten(text, planned, item.id, line, repo)];
+      } catch (error) {
+        const path = readPath(text);
+        if (!('problem' in path) && defer?.(item, path.path)) {
+          return [];
+        }
+        throw error;
+      }
+    });
+    return paths === undefined ? [] : [[item, paths] as const];
   });
   const all = resolved.flatMap(([, paths]) => paths);
   return {

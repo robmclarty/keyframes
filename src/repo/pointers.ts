@@ -1,7 +1,7 @@
 import type { Item } from '../items/index.js';
 import { finding, type Finding } from '../scan/index.js';
 import { sameName, type FindMoved } from './moved.js';
-import { OUTSIDE, pathNote, readClaim, readPath, shown, type ReadPath } from './paths.js';
+import { LOOP, MISSING, OUTSIDE, pathNote, readClaim, readPath, scopedProblem, shown, type ReadPath } from './paths.js';
 import type { Repo } from './repo.js';
 
 /** What a pointer or path resolved to. `review` is the review pointer, which a person checks. */
@@ -138,13 +138,14 @@ const movedTo = (pointer: FilePointer, repo: Repo, find: FindMoved): string | un
 };
 
 /** Why a pointer is broken and how to fix it, naming the file its target may have moved to. */
-const whyBroken = (pointer: FilePointer, missing: boolean, moved: string | undefined): string => {
+const whyBroken = (pointer: FilePointer, missing: boolean, moved: string | undefined, scoped: boolean): string => {
   const planned = `add "(new)" if it's planned`;
   if (missing) {
+    const why = scopedProblem(MISSING, scoped);
     const there = pointer.text === undefined ? `${String(moved)} is` : `${String(moved)} has that text`;
     return moved === undefined
-      ? `isn't in the repo; fix the path, or ${planned}`
-      : `isn't in the repo, but ${there}; point at it if the file moved, or ${planned}`;
+      ? `${why}; fix the path, or ${planned}`
+      : `${why}, but ${there}; point at it if the file moved, or ${planned}`;
   }
   return moved === undefined
     ? `doesn't contain that text; fix it, or ${planned}`
@@ -160,8 +161,9 @@ const resolveFile = (
 ): readonly [PointerLink, readonly Finding[]] => {
   const name = usual(pointer);
   const stat = repo.stat(pointer.path);
-  if (stat?.kind === 'outside') {
-    return [{ pointer: name, line, result: 'broken' }, [finding('bad-pointer', line, `${name} ${OUTSIDE}`)]];
+  if (stat?.kind === 'outside' || stat?.kind === 'loop') {
+    const why = stat.kind === 'outside' ? scopedProblem(OUTSIDE, repo.scoped) : LOOP;
+    return [{ pointer: name, line, result: 'broken' }, [finding('bad-pointer', line, `${name} ${why}`)]];
   }
   const fileLink = (result: Result): PointerLink => ({ pointer: name, line, result, path: pointer.path });
   const missing = stat?.kind !== 'file';
@@ -189,7 +191,7 @@ const resolveFile = (
   const why =
     stat?.kind === 'directory'
       ? 'is a directory; a pointer names a file'
-      : whyBroken(pointer, missing, movedTo(pointer, repo, find));
+      : whyBroken(pointer, missing, movedTo(pointer, repo, find), repo.scoped);
   return [fileLink('broken'), [finding('broken-pointer', line, `${name} ${why}`)]];
 };
 
@@ -208,7 +210,7 @@ const resolvePointer = (
     const shownAs = written.trim();
     return [
       { pointer: shownAs, line, result: 'broken' },
-      [finding('bad-pointer', line, `"${shownAs}" ${pointer.problem}`)],
+      [finding('bad-pointer', line, `"${shownAs}" ${scopedProblem(pointer.problem, repo.scoped)}`)],
     ];
   }
   const [link, findings] = resolveFile(pointer, repo, line, find);

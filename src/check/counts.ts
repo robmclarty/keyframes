@@ -77,6 +77,7 @@ const questionDates = (entries: readonly Entry[]): Pick<SectionCount, 'dated' | 
 export const countSections = (
   headings: readonly (SectionName | undefined)[],
   entries: readonly Entry[],
+  plans = 0,
 ): SectionCount[] =>
   ORDER.flatMap((name) => {
     const mine = entries.filter((entry) => entry.item.section === name);
@@ -90,7 +91,7 @@ export const countSections = (
     return [{
       name,
       items: mine.length,
-      breakdown: breakdown(name, mine),
+      breakdown: [...breakdown(name, mine), ...(name === 'map' && plans ? [['plans', plans] as const] : [])],
       ...(mixed === 0 ? {} : { alsoReview: mixed }),
       ...dates,
     }];

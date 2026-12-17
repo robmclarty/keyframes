@@ -51,6 +51,9 @@ describe('help', () => {
     expect(stdout).toContain('keyframes cite <file…>');
     expect(stdout).toContain('keyframes cite --stdin');
     expect(stdout).toContain('keyframes --help | --version');
+    expect(stdout).toContain('every checked plan');
+    expect(stdout).toContain('The default depth budget is 2');
+    expect(stdout).toContain('Multi-plan context JSON uses schema version 2');
     expect(stdout).toContain('2  a usage or read problem, or an unexpected error');
   });
 });

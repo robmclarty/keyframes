@@ -1,9 +1,9 @@
 # The keyframes format
 
-`keyframes.md` is one markdown file at the root of a repo, where people write down the intent
-behind a project: why it exists, what matters, what must always hold, and how it should feel.
-Other people read it and build on it. Coding agents read it and are guided by it. `keyframes check`
-keeps it consistent, and gives the same answer every time.
+Start with a short `keyframes.md` at the project root. Write down why the project exists,
+what matters, what must always hold and how it should feel. When a part needs its own
+instructions, give it a [plan beside its code](#plans-for-parts). People and coding agents
+can follow the Map from the root. `keyframes check` checks all the plans it reaches.
 
 This page is the whole format. You don't need to learn it before you start: `keyframes init`
 writes a starter file with an example in every section, and `keyframes check` says exactly where a
@@ -73,8 +73,10 @@ The rest of this page explains each piece.
 `keyframes init path/to/repo`. Every section is there, with a note and an example in each, inside
 HTML comments. It never overwrites a plan that's already there.
 
-Then it prints a short snippet for the file your agents already read, such as `AGENTS.md`;
-[agents.md](agents.md) says where it goes.
+With no plan above, it prints a short snippet for the file your agents already read,
+such as `AGENTS.md`. [The agent guide](agents.md) says where it goes. Inside a project,
+`init` names the Map part reaching the directory or suggests a part to add in the nearest
+plan above. You decide whether to add it. The command leaves that plan alone.
 
 `keyframes check` on the fresh file finds one thing: `no-intent`, a warning that Intent is empty.
 That's the first prompt to write something.
@@ -122,7 +124,7 @@ An item is a bullet at the start of a line, under its section:
 ```
 
 - **The ID**, `C3`, is the section's letter and a number. Numbers start at 1, and gaps are fine.
-  No two items share an ID. A deleted item's ID is never used again, so an old citation can't end
+  No two items in one plan share an ID. A deleted item's ID is never used again, so an old citation can't end
   up pointing at a different item. That one's a convention, since `check` can't see what was
   deleted.
 - **The slug**, `one-writer`, is a short name in lowercase words joined by hyphens, in any
@@ -220,8 +222,8 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
   lists citations in the plan still using the old one.
 - **Without brackets, an ID is plain text**, so S3, D3.js and the C4 model mean what they always
   meant.
-- **`superseded-by:` and `resolved-by:` take a bare ID**, such as `D2`. It must exist, and be a
-  decision.
+- **`superseded-by:` and `resolved-by:` name a Decision**, usually by ID, as in `D2`.
+  See [citing other plans](#citing-other-plans) for references across scopes.
 
 <!-- check: no-intent -->
 
@@ -240,6 +242,25 @@ A citation is an item's ID and slug in square brackets: `[C1 (one-writer)]`.
   - resolved-by: D2
 ```
 
+### Citing other plans
+
+Suppose the [small plan](#a-small-plan) adds a plan at `src/sync/keyframes.md`.
+The root's C1 is `one-writer`. The part's C1 is `ordered`.
+
+- In the part, `[C1 (ordered)]` names its own C1. `[C1 (one-writer)]` finds the root's C1.
+  An unqualified citation searches this plan, then each enclosing plan, nearest first.
+  The first match of both ID and slug wins. `[C1]` takes the nearest C1 and gets a note.
+- From the root or a sibling, use `[sync/C1 (ordered)]`. The first Map naming `sync`
+  wins, starting here and looking up. If that part has no plan, fix the Map or the
+  citation. A qualified ID looks only in the named plan. For `[sync/queue/C1 (fifo)]`,
+  only sync's Map can name queue.
+- Start with `/` to pick the root explicitly. Use `[/C1 (one-writer)]` if a nearer
+  plan repeats the ID and slug, or `[/sync/C1 (ordered)]` if a nearer Map also names sync.
+- A reference such as `resolved-by: /D1` or `superseded-by: sync/D2` follows the same rules.
+  A Decision here, above or in another branch can settle an item. A Decision below this
+  plan cannot. Settle it here or move the item into the part it concerns. Ordinary
+  citations may point in either direction.
+
 ### Citations outside the plan
 
 Run `keyframes cite AGENTS.md test/writes.test.ts` from the root or pass selected text
@@ -248,6 +269,12 @@ and examples. It ignores bare IDs and `[C3]`. It accepts the same variants silen
 A missing ID with one possible slug match gets a suggestion. Always confirm the
 intended item before changing it. See [the workflows](getting-started.md#check-citations-outside-the-plan)
 and [diagnostics](agents.md#checking-agent-citations).
+
+For both files and stdin, start lookup in the working directory's plan. A root gate
+checking `src/sync/test/order.ts` needs `[sync/C1 (ordered)]` or `[/sync/C1 (ordered)]`
+for the worker's C1. Running inside `src/sync/` also permits `[C1 (ordered)]`. The
+location of the selected file never changes the lookup. Keep examples in agent
+instructions nonnumeric, as in `[sync/C<n> (slug)]`, to avoid checking placeholders.
 
 ## Pointers
 
@@ -263,8 +290,9 @@ and [diagnostics](agents.md#checking-agent-citations).
   error. Once the target exists, `check` says so, and the marker can go.
 - **List several pointers with commas**, across lines if you like. Inside the quotes, `\"` is a
   quote, `\\` is a backslash, and a comma doesn't split pointers.
-- **Paths are relative to the repo root and use `/`.** They match the repo's names with exact case,
-  on every OS. An absolute path, a `..`, or a path that leads outside the repo is an error.
+- **Paths start in the plan's own directory and use `/`.** Match names in exact case
+  on every OS. An absolute path, a `..` segment, a loop or a link that leads outside
+  that directory is an error, even with `(new)`.
   Backticks around a pointer or a path are ignored, since they keep markdown from reading a
   path's underscores as emphasis. `./` and doubled slashes read fine, with a note. A file over
   1 MiB isn't searched for text.
@@ -311,9 +339,11 @@ Only the runner can tell you which checks ran.
 `unlinked` and `review` are counted, not warned, *because* a warning should mean "probably a
 mistake", and most constraints start life without a check.
 
-In both JSON outputs, `held_by` entries for files have a normalized repo-relative
-`path` beside `pointer` and `result`. Missing, planned and oversized targets keep the
-declared path. Review, unparseable and escaping entries omit it. `context --matches test/`
+In both JSON outputs, a file's `held_by` entry has a normalized `path` beside `pointer`
+and `result`. Join it to the declaring plan's directory. For example, the path
+`test/order.ts` in `src/sync/keyframes.md` names `src/sync/test/order.ts` from the root.
+Missing, planned and oversized targets keep the declared path. Review, unparseable
+and escaping entries omit it. `context --matches test/`
 lists Constraints pointing at or below `test/`, including planned and broken targets
 with usable paths. See [context options](prototype.md#context).
 
@@ -344,18 +374,45 @@ directories ending in `/`, separated by commas.
 - The same path in two parts, or one part's path inside another's, is a warning.
 - A Mermaid diagram is welcome here. It's a picture, and nothing checks it.
 
+### Plans for parts
+
+When a mapped directory directly contains a `keyframes.md`, the part reaches that plan.
+For example, `keyframes init src/sync` in the project above creates the plan of M1.
+The part's plan can have its own Map and every other section, including Principles.
+Its instructions apply under its directory **in addition to every enclosing plan**.
+A second path on M1, such as `test/sync/`, doesn't extend those instructions there.
+
+Give each part with a plan a unique slug in its Map. A single part can list many paths
+but reach only one plan. If two paths lead to different plans, give each its own part.
+Several parts can reach the same plan. All unambiguous names work, and `check` counts
+the plan once. A directory that now exists can reach its plan even with `(new)`.
+
+`check` warns about nearby plans the Map misses. It looks in the directories directly
+under each plan, beside each mapped path and directly under mapped directories without
+a plan. It skips hidden directories and directory links in this search. You can map
+them explicitly if they lead inside the plan's directory. A stray plan's contents
+stay unread. Map it or fold the intent into the enclosing plan.
+
+Run `keyframes context --brief --decisions` at the root to start a session with the
+shared rules. Once you know the paths, `keyframes context --decisions src/sync/worker.ts`
+includes the root and sync instructions. A broader path such as `src/` also includes
+plans under it. Each scope shows where it applies. See the
+[worked example](scoped-plans.md#a-worked-example) and [context contract](prototype.md#context).
+
 ## Changing the plan
 
 The format is built for a file that many people edit over a long time.
 
 - **Add an item** with a number no item has used.
-- **Replace a decision** by adding the new one and marking the old one `superseded-by: D2`. Keep
-  the old one: citations to it still resolve, and the trail of thinking stays.
+- **Replace a decision** by adding the new one and marking the old one `superseded-by: D2`.
+  Citations to the old item still resolve while it's present. Keep the history of changes
+  in a separate log.
 - **Settle a question or an idea** by recording a decision and marking it `resolved-by: D3`.
 - **Rename a slug** on the item, then run `keyframes check` for stale citations in the plan.
   Run [`keyframes cite`](#citations-outside-the-plan) on selected files too.
-- **Agents propose; people decide.** Run `keyframes check` after any edit, from anyone. It reports
-  what the edit broke.
+- **People approve intent.** When an agent moves a target, it updates the affected
+  `held-by:` or `paths:` line and says so. Other plan edits need a person's instruction.
+  Run `keyframes check` from the root after any edit to catch broken links across plans.
 
 ## Budgets
 
@@ -369,6 +426,11 @@ A plan nobody can read in ten minutes stops being read, so `check` warns when on
 | Constraints, and Taste | 12 each |
 | Scenarios, open Questions, and open Ideas | 10 each |
 | Active Decisions (not superseded) | 20 |
+| Depth, measured in enclosing plans | 2 |
+
+The root is at depth 0. The third plan below it earns an `over-budget` warning on line 1,
+even when you check that plan directly. Consider a flatter split. You can also adjust
+`depth` in that plan the same way you adjust its other budgets.
 
 A word is any run of characters between spaces, markup included, so `- **C3 (one-writer)**:` is
 three. A budget is a warning, and fails a run only under `--strict`.
@@ -390,14 +452,16 @@ line that names the budget and its new count:
 ```
 
 The names are `words`, `item`, `principles`, `map`, `constraints`, `scenarios`, `decisions`,
-`taste`, `questions` and `ideas`, and a count is a whole number above zero. Commas join several:
+`taste`, `questions`, `ideas` and `depth`. A count is a whole number from 1 through
+9,007,199,254,740,991 so JSON can represent it exactly. Commas join several:
 `- budget: map 8, words 2100`. The Decision is an item like any other, so it says why, it shows in
 the plan's diff, and its own words count. When it's `superseded-by:` another, its budget no longer
 applies. A line `check` can't read, or a budget two Decisions both set, is `bad-budget`.
 
 Because the budget is in the plan, everyone who runs `check` or `context` gets the same answer.
 `check --budget` still adjusts any budget for one run, by the same names:
-`--budget=map:8,words:2500`. The defaults apply first, then the plan, then the flag.
+`--budget=map:8,words:2500`. Each plan starts from the defaults and applies its own
+Decisions independently. The flag overrides those values in every plan checked that run.
 
 The report shows what it checked against. The `words` row gives the word budget in force, and a
 `budgets` row names each adjusted budget with who set it, the Decision or the flag:
@@ -428,8 +492,8 @@ and `File:` all read fine. Paths are different: they match the repo's names with
 | ID | `C3` | Leading zeros: `C03` |
 | Slug | `one-writer` | Spaces or underscores for the hyphens: `(one writer)` |
 | Sub-line | `- because: …`, two to five spaces in | A `*` or `+` bullet, at any indent under the item. A bold key, with the colon inside the bold or after it. A space or underscore for the key's hyphen: `held by:`. `path:` for `paths:`. Other spacing |
-| Citation | `[C3 (one-writer)]` | Other spacing: `[C3(one-writer)]`. A bare `[C3]` while C3 exists, though it can't notice a rename |
-| Reference | `superseded-by: D9` | Brackets, a slug, or both: `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. A slug must be the decision's own |
+| Citation | `[C3 (one-writer)]`, `[sync/C1 (ordered)]`, `[/C3 (one-writer)]` | Other spacing, such as `[C3(one-writer)]`. A bare `[C3]` while C3 exists. Naming the current plan when the bare form suffices |
+| Reference | `superseded-by: D9`, `resolved-by: sync/D2`, `resolved-by: /D1` | Brackets, a slug or both, as in `[D9]`, `D9 (sqlite)` or `[D9 (sqlite)]`. The slug must match the Decision. Naming the current plan when the bare form suffices |
 | Budget | `budget: map 8` | `budgets:` for `budget:`. The flag's `:` or an `=` between the name and the count: `map:8`, `map=8` |
 | Path | `src/api/` | `.` segments and doubled slashes: `./src//api/` |
 
@@ -471,13 +535,14 @@ keyframes.md:5  note     alternate-form  an item without bold reads fine; the us
 ## Checking the plan
 
 ```text
-keyframes check [dir] [--json] [--strict]
+keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
 ```
 
-`dir` is the repo root, and defaults to the current directory. `check` reads the plan, follows
-every pointer and path into the repo, and prints a report. It only reads: it writes nothing, runs
-nothing, and opens no network connection, so the same plan and files give the same report on any
-machine.
+`dir` defaults to the current directory and must hold a plan. At the root, `check` checks
+every reached plan. Use `keyframes check src/sync` to check just that plan and the
+reached plans beneath it. Enclosing plans and named siblings can supply citation targets
+without adding their findings. A plan with no Map connection above it stands alone.
+The checker writes nothing, runs nothing and opens no network connection.
 
 | Exit code | Means |
 | --- | --- |
@@ -488,6 +553,16 @@ machine.
 `--json` prints one JSON object instead of the text: the same counts and findings, plus every item
 with its text, its sub-lines and what each pointer and path resolved to. Its shape is
 [`schema/report.schema.json`](../schema/report.schema.json).
+
+In a scoped run, read `parts` for the other plans in report order and `total` for the
+combined findings that drive the exit code. Top-level counts still describe the plan
+you asked to check. Each `plan` location starts from `dir`, including a parent's
+`../../keyframes.md`. Map paths and pointers stay relative to their own plan.
+
+`check --json` keeps schema version 1. Update pinned schemas for new finding codes and
+the `depth` budget. `context --json` uses version 1 for one selected plan and version 2
+for several. Read all the `scopes` in version 2 and keep IDs local to each plan.
+[The context schema](../schema/context.schema.json) covers both versions.
 
 ### The report
 
@@ -532,8 +607,9 @@ keyframes.md:16  error    slug-mismatch    [C1 (single-writer)] cites C1, which 
 3 errors · 1 warning
 ```
 
-The counts come first: each section the plan has, what its items add up to, and the words against
-the budget. Then each finding names its line in the plan, how much it matters, a code that never
+The counts come first, one block per plan in Map order, starting with the plan you named.
+Each block shows the sections present, their counts and the words against the budget.
+Then each finding names its line in the plan, how much it matters, a code that never
 changes, and a message that says what it found and shows the usual form. Notes come last, one line
 for each kind of variant. A clean run ends with `no findings`.
 
@@ -543,33 +619,36 @@ An error fails a run. A warning fails it only under `--strict`. A note never doe
 
 | Code | Severity | When |
 | --- | --- | --- |
-| `duplicate-section` | error | A section appears twice |
+| `duplicate-section` | error | A known section appears twice |
 | `malformed-item` | error | A bullet starts like an item (`**C4 (`, `**C4**:`) but can't be read as one, even as a variant |
 | `wrong-letter` | error | An item's letter doesn't match its section |
-| `duplicate-id` | error | Two items share an ID |
+| `duplicate-id` | error | Two items in one plan share an ID |
 | `duplicate-key` | error | An item repeats a sub-line key |
-| `broken-citation` | error | A citation names an ID that doesn't exist |
-| `slug-mismatch` | error | A citation's slug isn't the item's current slug |
-| `bad-pointer` | error | An unknown pointer, bad quoting, an empty `held-by:`, or an absolute, `..` or outside path |
+| `broken-citation` | error | A citation names an absent or ambiguous target, or a part without a plan |
+| `slug-mismatch` | error | No item with this ID in the eligible plans has the cited slug |
+| `bad-pointer` | error | An unknown kind, bad quoting, an empty `held-by:`, or an absolute, `..` or escaping path |
 | `broken-pointer` | error | A pointer's file or text isn't there, and it isn't `(new)` |
 | `broken-path` | error | A Map path doesn't exist or is the wrong kind, and it isn't `(new)` |
-| `bad-reference` | error | `superseded-by` or `resolved-by` names a missing ID or one that isn't a decision |
+| `bad-reference` | error | `superseded-by` or `resolved-by` fails to name one Decision or points below this plan |
+| `two-plans` | error | One Map part reaches several distinct plans |
+| `ambiguous-part` | error | A name for a reached plan occurs more than once in its Map |
 | `bad-budget` | error | A `budget:` line names no budget, has no whole number above zero, is empty, or sets a budget an earlier line already set |
 | `bad-asked` | error | A Question's date is empty, invalid or in the wrong form |
 | `bad-owner` | error | A Question's owner is empty |
-| `file-too-large` | error | A pointer's file is over 1 MiB, so its text isn't searched |
+| `file-too-large` | error | A pointer's file is over 1 MiB |
 | `no-intent` | warning | There's no Intent section, or it's empty |
-| `not-an-item` | warning | A bullet in a section with items isn't an item, and doesn't start like one |
-| `item-outside-section` | warning | An item sits outside the sections with items, as in Intent or under a heading of your own |
+| `not-an-item` | warning | A top-level bullet in an itemized section isn't an item, and doesn't start like one |
+| `item-outside-section` | warning | An item is outside the itemized sections, as in Intent or under an unknown heading |
 | `missing-slug` | warning | An item has no slug, so citations to it can't notice a rename |
-| `unknown-key` | warning | A sub-line's key isn't one of the eight |
-| `key-not-allowed` | warning | A key on the wrong kind of item, such as `held-by` on a Principle |
+| `unknown-key` | warning | A sub-line key isn't one of the eight |
+| `key-not-allowed` | warning | A known key on the wrong kind of item, such as `held-by` on a Principle |
 | `held-by-superseded` | warning | A superseded Decision has a `held-by:`, which isn't read |
-| `missing-because` | warning | A Decision doesn't say why |
+| `missing-because` | warning | A Decision without `because:` |
 | `built-not-new` | warning | A `(new)` target exists now, so the marker can go |
 | `planned-text-missing` | warning | A `(new)` pointer's file exists but doesn't contain its text: a typo? |
 | `path-overlap` | warning | Two parts claim the same path, or one part's path is inside another's |
-| `over-budget` | warning | A [budget](#budgets) is exceeded |
-| `unclosed-fence` | warning | A code block never closes, so the rest of the file reads as code |
-| `unclosed-comment` | warning | A comment never closes, so the rest of the file is hidden |
-| `alternate-form` | note | A [variant](#other-ways-to-write-it) of a usual form, read exactly like it |
+| `orphan-plan` | warning | A nearby plan is outside the Map |
+| `over-budget` | warning | A plan exceeds a budget for words, items or depth |
+| `unclosed-fence` | warning | A code fence never closes, so the rest of the file reads as code |
+| `unclosed-comment` | warning | A comment that starts a line never closes, so the rest of the file is hidden |
+| `alternate-form` | note | A variant of a usual form, read exactly like it |

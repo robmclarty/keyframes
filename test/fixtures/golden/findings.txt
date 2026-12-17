@@ -32,7 +32,7 @@ keyframes.md:52  error    slug-mismatch         [D1 (sqlite-only)] cites D1, whi
 keyframes.md:56  warning  missing-because       D1 doesn't say why; add a line under it: - because: …
 keyframes.md:59  error    bad-reference         "superseded-by: C1" names C1, which isn't a decision; the usual form is - superseded-by: D<n>
 keyframes.md:60  warning  held-by-superseded    D2 is superseded by C1, so its "held-by:" isn't read; move it to the decision in force, or drop it
-keyframes.md:63  error    bad-budget            "parts" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8
+keyframes.md:63  error    bad-budget            "parts" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas, depth; the usual form is - budget: map 8
 keyframes.md:67  warning  missing-slug          T1 has no slug, so citations to it can't notice a rename; add one: - **T1 (<slug>)**: …
 keyframes.md:71  warning  item-outside-section  T2 is under "## Notes", which holds no items; move it under "## Taste"
 keyframes.md:73  error    duplicate-section     "## Taste" repeats the section from line 65; merge them under one "## Taste"

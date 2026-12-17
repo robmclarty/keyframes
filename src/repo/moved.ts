@@ -1,4 +1,4 @@
-import type { Repo } from './repo.js';
+import { probe, type Repo } from './repo.js';
 
 /**
  * Finds where a pointer's target may have moved to: the one other file, near `path`, that
@@ -21,11 +21,16 @@ const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 export const topOf = (path: string): string | undefined =>
   path.includes('/') ? path.slice(0, path.indexOf('/')) : undefined;
 
-/** How many more entries a walk may visit. One is shared by a whole walk, and counts down. */
-type Room = { left: number };
+/** The entry limit and physical directories already visited during one bounded walk. */
+type Room = { left: number; seen: Set<string> };
 
 /** Every file under `directory`, in sorted order, or undefined once `room` runs out or past `depth` levels. */
 const filesUnder = (repo: Repo, directory: string, room: Room, depth: number): readonly string[] | undefined => {
+  const physical = repo.scope(directory)?.path;
+  if (!physical || room.seen.has(physical)) {
+    return [];
+  }
+  room.seen.add(physical);
   if (depth > MAX_DEPTH) {
     return undefined;
   }
@@ -55,11 +60,12 @@ export const findMoved = (repo: Repo, roots: readonly string[]): FindMoved => {
   const walked = new Map<string, readonly string[] | undefined>();
   const under = (root: string): readonly string[] | undefined => {
     if (!walked.has(root)) {
-      walked.set(root, repo.stat(root)?.kind === 'directory' ? filesUnder(repo, root, { left: MAX_ENTRIES }, 1) : []);
+      const room: Room = { left: MAX_ENTRIES, seen: new Set() };
+      walked.set(root, probe(() => repo.stat(root)?.kind === 'directory' ? filesUnder(repo, root, room, 1) : []));
     }
     return walked.get(root);
   };
-  return (path, matches) => {
+  return (path, matches) => probe(() => {
     const own = topOf(path);
     const found = [...new Set(own === undefined ? roots : [...roots, own])].toSorted().map(under);
     if (found.includes(undefined)) {
@@ -69,7 +75,7 @@ export const findMoved = (repo: Repo, roots: readonly string[]): FindMoved => {
       .flatMap((files) => files ?? [])
       .filter((candidate) => candidate !== path && nameOf(candidate).toLowerCase() !== PLAN && matches(candidate));
     return others.length === 0 ? first : undefined;
-  };
+  });
 };
 
 /** Whether two paths end in the same file name. */

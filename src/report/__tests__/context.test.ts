@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { check } from '../../check/index.js';
-import { selectContext, type Context } from '../../context/index.js';
+import { selectContext, selectScopes, type Context } from '../../context/index.js';
 import { memoryRepo } from '../../repo/index.js';
 import { renderContextJson, renderContextText } from '../index.js';
 
@@ -136,5 +136,72 @@ describe('the context JSON', () => {
   test('leaves out a field an item does not have', () => {
     const json = JSON.parse(renderContextJson(context(['## Taste', '- **T1**: Quiet.']))) as { items: object[] };
     expect(Object.keys(json.items[0] ?? {})).toEqual(['id', 'section', 'line', 'text']);
+  });
+});
+
+describe('context from multiple plans', () => {
+  const root = check({ name: 'keyframes.md', text: '## Constraints\n- **C1 (local)**: Save locally.\n' }, memoryRepo({}));
+  const queue = {
+    ...check({
+      name: 'keyframes.md',
+      text: [
+        '## Constraints',
+        '- **C1 (local)**: Use a local',
+        '  queue.',
+        '  - held-by: file:test/order (new)',
+        '## Decisions',
+        '- **D1 (queue)**: Preserve order.',
+        '  - because: avoid conflicts.',
+      ].join('\n'),
+    }, memoryRepo({})),
+    plan: 'sync/queue/keyframes.md',
+  };
+
+  test('brief shows each scope, qualified names, full prose and per-scope matches', () => {
+    const selected = selectScopes([root, { ...queue, part: 'sync/queue' }], root.plan, ['sync/'], {
+      decisions: true, matches: true,
+    });
+    if ('problem' in selected) {
+      throw new Error(selected.problem);
+    }
+    expect(renderContextText(selected, true)).toBe([
+      '## keyframes.md · applies under ./',
+      '',
+      '### Constraints',
+      '',
+      '- **[/C1 (local)]**: Save locally.',
+      '',
+      '### Paths',
+      '',
+      '- sync/: none · constraints: none',
+      '',
+      '## sync/queue/keyframes.md · /sync/queue · applies under sync/queue/',
+      '',
+      '### Constraints',
+      '',
+      '- **[/sync/queue/C1 (local)]**: Use a local',
+      '  queue.',
+      '',
+      '### Decisions',
+      '',
+      '- **[/sync/queue/D1 (queue)]**: Preserve order.',
+      '',
+      '### Paths',
+      '',
+      '- sync/: none · constraints: C1',
+      '',
+    ].join('\n'));
+    expect(renderContextText(selected)).toContain('  - because: avoid conflicts.');
+    expect(renderContextText(selected)).toContain('  - held-by: file:test/order (new)');
+  });
+
+  test('an unnamed part shows its path without inventing a root citation', () => {
+    const selected = selectScopes([root, queue], root.plan, ['sync/queue/']);
+    if ('problem' in selected) {
+      throw new Error(selected.problem);
+    }
+    expect(renderContextText(selected)).toContain(
+      '## sync/queue/keyframes.md · applies under sync/queue/\n\n### Constraints\n\n- **C1 (local)**: Use a local',
+    );
   });
 });

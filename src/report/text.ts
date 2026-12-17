@@ -33,6 +33,9 @@ const sectionRow = ({ name, items, breakdown, alsoReview, dated, earliest }: Sec
   const rest = breakdown
     .filter(([, count]) => count > 0)
     .map(([label, count]) => {
+      if (label === 'plans') {
+        return plural(count, 'with a plan', 'with plans');
+      }
       if (label === 'paths') {
         return plural(count, 'path', 'paths');
       }
@@ -86,7 +89,7 @@ const findingLines = (plan: string, findings: readonly Shown[]): string[] => {
 };
 
 /** The last line: how many errors, warnings and notes, leaving out any that's zero, or `no findings`. */
-const summary = ({ errors, warnings, notes }: Report): string => {
+const summary = ({ errors, warnings, notes }: Pick<Report, 'errors' | 'warnings' | 'notes'>): string => {
   const parts = [
     errors > 0 ? plural(errors, 'error', 'errors') : undefined,
     warnings > 0 ? plural(warnings, 'warning', 'warnings') : undefined,
@@ -119,18 +122,30 @@ const budgetsRow = ({ adjustedBudgets }: Report): string[] =>
         ),
       ];
 
-/**
- * Renders a report as text: the plan's name, its counts, its findings, and a summary. Sections the
- * plan doesn't have are left out, and so is any count that's zero, after the first.
- */
-export const renderText = (report: Report): string => {
+/** Show the reaching Map entry, with a root-qualified prefix for a nested plan. */
+const block = (report: Report, index: number, byPlan: ReadonlyMap<string, Report>): string => {
+  const { parent } = report;
+  const owner = parent && byPlan.get(parent.plan);
+  // An alias may name the child through a different Map. Label the actual reaching entry.
+  const prefix = owner?.part ? owner.part + '/'
+    : index !== 0 && parent && (!owner || owner.parent) ? parent.plan + ' · ' : '';
+  const label = parent ? parent.id + (parent.slug ? ` (${parent.slug})` : '') : '';
+  const title = index === 0 ? report.plan : `${report.plan} · ${prefix}${label}`;
   const counts = [
+    ...(index === 0 && parent ? [row('parent', `${parent.plan} · ${prefix}${label}`)] : []),
     row('intent', report.intent ? 'yes' : 'no'),
     ...report.sections.map(sectionRow),
     row('words', `${String(report.words.count)} of ${String(report.words.budget)}`),
     ...budgetsRow(report),
   ];
-  const findings = findingLines(report.plan, shown(report.findings));
+  return [title, '', ...counts].join('\n');
+};
+
+/** Print local counts in tree order, then each plan's findings and one aggregate verdict. */
+export const renderText = (report: Report): string => {
+  const reports = [report, ...(report.parts ?? [])];
+  const byPlan = new Map(reports.map((each) => [each.plan, each]));
+  const findings = reports.flatMap((each) => findingLines(each.plan, shown(each.findings)));
   const body = findings.length === 0 ? [] : [...findings, ''];
-  return `${[report.plan, '', ...counts, '', ...body, summary(report)].join('\n')}\n`;
+  return [reports.map((each, index) => block(each, index, byPlan)).join('\n\n'), '', ...body, summary(report.total ?? report), ''].join('\n');
 };

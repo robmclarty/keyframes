@@ -1,12 +1,14 @@
-import { readFileSync, readSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync, readSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join, posix, relative, resolve, sep } from 'node:path';
 
-import { check, exitCode, findPlan, readBudgets, type BudgetOverrides, type Report } from './check/index.js';
+import { check, contextReports, discover, exitCode, findPlan, readBudgets, type BudgetOverrides, type Plan } from './check/index.js';
 import { checkCitations, MAX_CITATION_BYTES } from './cite/index.js';
-import { selectContext } from './context/index.js';
+import { physicalPath, selectScopes } from './context/index.js';
 import { init, SNIPPET } from './init/index.js';
+import { readItems, readSlug, type Item } from './items/index.js';
+import { scan } from './scan/index.js';
 import { KEYFRAMES } from './name.js';
-import { diskRepo, readPath } from './repo/index.js';
+import { contextProblem, diskRepo, mapDirectory, mappedDirectories, readPath, type Repo } from './repo/index.js';
 import { renderContextJson, renderContextText, renderJson, renderText } from './report/index.js';
 
 /** Where the CLI writes: stdout for what was asked for, stderr for usage and read problems and errors. */
@@ -52,7 +54,7 @@ const HELP_FLAGS: ReadonlySet<string> = new Set(['--help', '-h']);
 const USAGE = `Usage:
   keyframes init [dir]                        write a starter keyframes.md; refuse if one exists
   keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
-                                              check the plan against itself and the repo
+                                              check a plan and its mapped subtree
   keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
                                               print standing items and Map parts
   keyframes cite <file…>                      check full citations in selected files
@@ -63,12 +65,18 @@ const USAGE = `Usage:
 const HELP = `keyframes starts and checks keyframes.md, the file where a project's intent is written down.
 
 ${USAGE}
-dir is the repo root. It defaults to the working directory. A plan adjusts a budget with a line
-on a Decision, as in "- budget: map 8", and check and context both read it. --budget adjusts one
-for a single run, over the plan's, as in --budget=map:8,words:2500; the budgets are words, item,
-principles, map, constraints, scenarios, decisions, taste, questions and ideas.
+dir is a plan directory, defaulting to the working directory. check follows Map directories
+below it and reads enclosing plans for citations. Pointers are local to each plan.
+check and context read each plan's own Decision budgets, as in "- budget: map 8".
+For a single check, --budget=map:8,words:2500 overrides those limits in every checked plan.
+Budgets cover words, item, principles, map, constraints, scenarios, decisions, taste,
+questions, ideas and depth. The root has depth 0. The default depth budget is 2.
 
-context and cite take paths relative to the working directory, the repo root.
+context and cite take paths relative to the working directory, which must hold a plan.
+context includes enclosing plans and parts meeting the paths. Without paths it prints only
+the chain to this directory. Multi-plan context JSON uses schema version 2.
+cite resolves from here for both files and stdin. [sync/C1 (ordered)] names a Map part,
+[/C1 (global)] starts at the root.
 context --brief omits sub-lines and cannot combine with --json. --decisions includes active
 Decisions. --matches lists Constraints pointing at or below each path.
 cite reads UTF-8 text up to 1 MiB per input. Use ./ before a filename starting with a dash.
@@ -158,7 +166,7 @@ const parse = (argv: readonly string[]): Request => {
     }
     const unread = args.map((path) => ({ path, read: readPath(path) })).find(({ read }) => 'problem' in read);
     if (unread !== undefined && 'problem' in unread.read) {
-      return usage(`"${unread.path}" ${unread.read.problem}`);
+      return usage(`"${unread.path}" ${contextProblem(unread.read.problem)}`);
     }
   } else if (args.length > 1) {
     return usage(`${command} takes one directory, not ${String(args.length)}`);
@@ -192,6 +200,94 @@ const rootOf = (dir: string | undefined): { readonly root: string } | { readonly
   return stats.isDirectory() ? { root } : { problem: `${dir ?? '.'} isn't a directory` };
 };
 
+/** A plan directory above the invocation, and the nearest Map part connecting them if any. */
+type Above = {
+  readonly plan: Plan;
+  readonly repo: Repo;
+  readonly base: string;
+  readonly items: readonly Item[];
+  readonly entry?: Item;
+};
+
+/** A plan outside the known project can join it only by establishing a Map connection. */
+const candidate = (path: string, base: string): Above | undefined => {
+  let repo: Repo;
+  let found: ReturnType<typeof findPlan>;
+  try {
+    repo = diskRepo(path);
+    found = findPlan(repo);
+  } catch {
+    // A directory outside the known project may be inaccessible.
+    return undefined;
+  }
+  if ('problem' in found) {
+    return undefined;
+  }
+  const { items } = readItems(scan(found.plan.text).lines);
+  return { base, plan: found.plan, repo, items };
+};
+
+/** Walk physical parents once. Unrelated plans matter only for an optional init suggestion. */
+const above = (root: string): { project?: Above; nearest?: Above; parent?: Above } => {
+  const start = realpathSync.native(root);
+  // A nearer independent plan may name the same child. Keep every route back to the invocation.
+  const connected = new Map<string, Above>();
+  const result: { project?: Above; nearest?: Above; parent?: Above } = {};
+  for (let dir = start; dirname(dir) !== dir; ) {
+    dir = dirname(dir);
+    const base = relative(dir, start).split(sep).join('/');
+    const found = candidate(dir, base);
+    if (!found) {
+      continue;
+    }
+    result.nearest ??= found;
+    // Each proven route records the direct parent it reaches. A higher plan can bypass a stray.
+    for (const { path, item } of mappedDirectories(found.items, found.repo)) {
+      const child = join(dir, path);
+      const parent = child === start ? { ...found, entry: item } : connected.get(child);
+      const prior = connected.get(dir);
+      if (parent && (!prior || parent.base.length < prior.base.length)) {
+        connected.set(dir, parent);
+        result.parent = parent;
+        result.project = found;
+      }
+    }
+  }
+  return result;
+};
+
+/** Offer a collision-free Map entry without modifying the ancestor. */
+const initAdvice = (root: string): string | undefined => {
+  const { parent, nearest } = above(root);
+  const owner = parent ?? nearest;
+  if (!owner) {
+    return undefined;
+  }
+  const { base, entry, plan, items } = owner;
+  const file = '../'.repeat(base.split('/').length) + plan.name;
+  const path = base + '/keyframes.md';
+  const wrote = `Wrote ${/[\r\n]/.test(path) ? JSON.stringify(path) : path}`;
+  if (entry) {
+    const label = entry.id + (entry.slug ? ` (${entry.slug})` : '');
+    return `${wrote}, the plan of ${label} in ${file}.\n`;
+  }
+  const claim = mapDirectory(base);
+  if (!claim) {
+    return `${wrote}. To include it in ${file}, rename the directory so one Map path can name it.\n`;
+  }
+  const parts = items.filter((item) => item.section === 'map');
+  const next = parts.reduce((number, part) => {
+    const id = BigInt(part.id.slice(1));
+    return id >= number ? id + 1n : number;
+  }, 1n);
+  const slug = readSlug(basename(root))?.slug ?? 'part';
+  let name = slug;
+  for (let n = 2; parts.some((item) => item.slug === name); n++) {
+    name = slug + '-' + String(n);
+  }
+  return `${wrote}. If this is part of ${file}, add it to the Map:\n\n- **M${String(next)} (${name})**: …\n  - paths: ${claim}\n`;
+};
+
 /**
  * Checks the plan in `root`, with `budgets` set over its own for this run, writes the report to stdout, and returns the exit
  * code it earns. A plan that can't be found or read is a read problem: it goes to stderr and exits 2.
@@ -203,13 +299,14 @@ const runCheck = (root: string, flags: ReadonlySet<string>, budgets: BudgetOverr
     io.stderr(`${KEYFRAMES}: ${found.problem}\n`);
     return 2;
   }
-  const report = check(found.plan, repo, budgets);
+  const project = above(root).project;
+  const report = check(project?.plan ?? found.plan, project?.repo ?? repo, budgets, project?.base);
   io.stdout(flags.has('--json') ? renderJson(report) : renderText(report));
   return exitCode(report, flags.has('--strict'));
 };
 
 /** The stderr line for a plan with errors, or nothing when it has none. */
-const errorLine = ({ plan, errors }: Report): string =>
+const errorLine = ({ plan, errors }: { plan: string; errors: number }): string =>
   errors === 0
     ? ''
     : `${plan} has ${String(errors)} ${errors === 1 ? 'error' : 'errors'}; run keyframes check to see ${errors === 1 ? 'it' : 'them'}\n`;
@@ -236,7 +333,10 @@ const runCite = (root: string, files: readonly string[], io: Io): number => {
     io.stderr(`${KEYFRAMES}: ${found.problem}. Check the root plan and run keyframes check.\n`);
     return 2;
   }
-  const result = checkCitations(found.plan.text, repo, files.length === 0 ? readStdin : files);
+  const project = above(root).project;
+  const scopes = discover(project?.plan ?? found.plan, project?.repo ?? repo, project?.base ?? '', []);
+  const scope = scopes.at(-1)?.scope;
+  const result = checkCitations(found.plan.text, repo, files.length === 0 ? readStdin : files, scope);
   if ('problem' in result) {
     io.stderr(`${KEYFRAMES}: ${oneLine(result.problem)}\n`);
     return 2;
@@ -260,17 +360,27 @@ const runContext = (root: string, paths: readonly string[], flags: ReadonlySet<s
     io.stderr(`${KEYFRAMES}: ${found.problem}\n`);
     return 2;
   }
-  const report = check(found.plan, repo);
-  const context = selectContext(report, paths, {
+  const project = above(root).project;
+  const base = project?.base ?? '';
+  const physical = paths.map((path) => {
+    const read = readPath(path);
+    return 'problem' in read ? path : physicalPath(repo, read.path);
+  });
+  const reports = contextReports(project?.plan ?? found.plan, project?.repo ?? repo, base,
+    physical.map((path) => path ? posix.join(base, path) : base));
+  const context = selectScopes(reports, found.plan.name, paths, {
     decisions: flags.has('--decisions'),
     matches: flags.has('--matches'),
-  });
+    repo: project?.repo ?? repo,
+  }, physical, base);
   if ('problem' in context) {
     io.stderr(`${KEYFRAMES}: ${context.problem}\n\n${USAGE}`);
     return 2;
   }
   io.stdout(flags.has('--json') ? renderContextJson(context) : renderContextText(context, flags.has('--brief')));
-  const line = errorLine(report);
+  const line = context.scopes && context.errors
+    ? `selected plans have ${String(context.errors)} ${context.errors === 1 ? 'error' : 'errors'}; run keyframes check at the root\n`
+    : errorLine(context);
   if (line !== '') {
     io.stderr(line);
   }
@@ -282,10 +392,15 @@ const runContext = (root: string, paths: readonly string[], flags: ReadonlySet<s
  * it. A plan already there, in any case, goes to stderr and exits 2, since init never overwrites.
  */
 const runInit = (root: string, dir: string | undefined, io: Io): number => {
+  const advice = initAdvice(root);
   const result = init(root);
   if ('problem' in result) {
     io.stderr(`${KEYFRAMES}: ${result.problem}\n`);
     return 2;
+  }
+  if (advice) {
+    io.stdout(advice);
+    return 0;
   }
   const plan = dir === undefined ? result.written : join(dir, result.written);
   io.stdout(
@@ -334,6 +449,9 @@ const dispatch = (argv: readonly string[], io: Io): number => {
 
 /** An unexpected error's message on one line, so the CLI's report of it is one line too. */
 const oneLine = (error: unknown): string => {
+  if (error instanceof Error && 'path' in error && 'code' in error) {
+    return `cannot access the requested path (${String(error.code)}); check the path, links and permissions`;
+  }
   const message = (error instanceof Error ? error.message : String(error)).replaceAll(/\s*[\r\n]\s*/g, ' ').trim();
   return message === '' ? 'an unexpected error' : message;
 };

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { check, type Report } from '../../check/index.js';
 import { memoryRepo } from '../../repo/index.js';
-import { selectContext, type Context } from '../index.js';
+import { selectContext, selectScopes, type Context } from '../index.js';
 
 /** A plan from its lines, each ending in a newline. */
 const md = (...lines: string[]): string => lines.map((line) => `${line}\n`).join('');
@@ -235,5 +235,102 @@ describe('selectContext', () => {
     const before = JSON.stringify(from);
     expect(context(from, ['src/'])).toEqual(context(from, ['src/']));
     expect(JSON.stringify(from)).toBe(before);
+  });
+});
+
+describe('selectScopes', () => {
+  const root = report([
+    '## Intent', 'Keep notes.',
+    '## Map',
+    '- **M1 (sync)**: Sync devices.',
+    '  - paths: pkg/sync/, docs/ (new)',
+    '- **M2 (api)**: Send changes.',
+    '  - paths: pkg/api/',
+    '## Constraints',
+    '- **C1 (local)**: Save locally.',
+    '  - held-by: file:pkg/sync/test/order (new)',
+  ], { 'pkg/sync/': '', 'pkg/api/': '' });
+  const sync = {
+    ...report([
+      '## Intent', 'Sync devices.',
+      '## Map',
+      '- **M1 (queue)**: Ordered changes.',
+      '  - paths: queue/ (new)',
+      '## Constraints',
+      '- **C1 (local)**: Keep a local queue.',
+      '  - held-by: file:test/order, file:test/next (new)',
+      '## Decisions',
+      '- **D2 (order)**: Preserve order.',
+      '  - because: avoid conflicts.',
+      '- **D1 (old)**: Allow changes out of order.',
+      '  - because: speed.',
+      '  - superseded-by: D2',
+    ]),
+    plan: 'pkg/sync/keyframes.md', part: 'sync',
+  };
+  const api = { ...report(['## Taste', '- **T1 (clear)**: Keep errors clear.']), plan: 'pkg/api/keyframes.md', part: 'api' };
+
+  test('keeps the plans in report order, associations in input order and repeated IDs local', () => {
+    const result = selectScopes([root, sync, api], root.plan,
+      ['pkg/api/new', './pkg//', 'pkg/', 'docs/', 'pkg/sync/test/', 'pkg/syncing/'],
+      { matches: true, decisions: true });
+    if ('problem' in result) {
+      throw new Error(result.problem);
+    }
+    expect(result.scopes?.map((scope) => [scope.plan, ids(scope)])).toEqual([
+      [root.plan, ['C1']], [sync.plan, ['C1', 'D2']], [api.plan, ['T1']],
+    ]);
+    expect(result.scopes?.map((scope) => scope.paths)).toEqual([
+      [
+        { path: 'pkg/api/new', parts: ['M2'], constraints: [] },
+        { path: 'pkg/', parts: ['M1', 'M2'], constraints: ['C1'] },
+        { path: 'docs/', parts: ['M1'], constraints: [] },
+        { path: 'pkg/sync/test/', parts: ['M1'], constraints: ['C1'] },
+        { path: 'pkg/syncing/', parts: [], constraints: [] },
+      ],
+      [
+        { path: 'pkg/', parts: ['M1'], constraints: ['C1'] },
+        { path: 'pkg/sync/test/', parts: [], constraints: ['C1'] },
+      ],
+      [
+        { path: 'pkg/api/new', parts: [], constraints: [] },
+        { path: 'pkg/', parts: [], constraints: [] },
+      ],
+    ]);
+    expect(result.scopes?.[1]?.items[0]?.heldBy?.[0]?.path).toBe('test/order');
+    expect(result).toMatchObject({ errors: 1, warnings: 1 });
+  });
+
+  test('compares ancestor claims and local pointers from a part, preserving input spelling', () => {
+    const parent = { ...root, plan: '../../keyframes.md' };
+    const here = { ...sync, plan: 'keyframes.md' };
+    const result = selectScopes([parent, here], here.plan, ['test/order'], { matches: true }, [], 'pkg/sync');
+    expect(result).toMatchObject({
+      plan: here.plan,
+      scopes: [
+        { plan: parent.plan, paths: [{ path: 'test/order', parts: ['M1'], constraints: ['C1'] }] },
+        { plan: here.plan, paths: [{ path: 'test/order', parts: [], constraints: ['C1'] }] },
+      ],
+    });
+  });
+
+  test('pairs aliases with their physical paths before discarding repeated arguments', () => {
+    const result = selectScopes([root, sync], root.plan, ['docs/', './docs/', 'alias/'], { matches: true },
+      ['docs', 'docs', 'pkg/sync/test/']);
+    expect(result).toMatchObject({
+      scopes: [
+        { paths: [{ path: 'docs/', parts: ['M1'] }, { path: 'alias/', parts: ['M1'], constraints: ['C1'] }] },
+        { paths: [{ path: 'alias/', parts: [], constraints: ['C1'] }] },
+      ],
+    });
+  });
+
+  test('retains all standing items with no paths and keeps matches out of the session hook', () => {
+    const result = selectScopes([root, sync], sync.plan, [], { matches: true });
+    expect(result).toMatchObject({ scopes: [
+      { paths: [], items: [{ text: 'Save locally.' }] },
+      { paths: [], items: [{ text: 'Keep a local queue.' }] },
+    ] });
+    expect(selectScopes([root], root.plan, [])).toEqual(context(root));
   });
 });

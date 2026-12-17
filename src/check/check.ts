@@ -1,10 +1,11 @@
 import { referenceId, resolveCitations } from '../cite/index.js';
-import { readItems, type Item } from '../items/index.js';
+import { type Item } from '../items/index.js';
 import { resolvePointers, type Repo } from '../repo/index.js';
-import { finding, scan, type Finding } from '../scan/index.js';
+import { finding, type Finding } from '../scan/index.js';
 import { countWords, overBudget, resolveBudgets, type BudgetOverrides } from './budgets.js';
 import { countSections } from './counts.js';
 import { PLAN, type Plan } from './plan.js';
+import { discover, findStrays, type Node } from './tree.js';
 import type { Entry, Report, ReportItem } from './report.js';
 
 /** Orders two strings by their code units, the same way in every locale. */
@@ -58,16 +59,16 @@ const reportItem = ({ item, links }: Entry): ReportItem => ({
   owner: valueOf(item, 'owner'),
 });
 
-/**
- * Checks a plan against itself and a read-only repo, and returns the report: the plan's counts, its
- * items, and every finding, in report order. It's a pure function of the plan and the tree: no
- * clock, no writes, and the repo is only read. The budgets are the defaults, then what the plan's
- * Decisions declare, then `flagBudgets`, what `--budget` asks for on one run.
- */
-export const check = (plan: Plan, repo: Repo, flagBudgets: BudgetOverrides = {}): Report => {
-  const scanned = scan(plan.text);
-  const read = readItems(scanned.lines);
-  const linked = resolvePointers(read.items, repo);
+/** Check a single indexed plan. Scope affects lookup and depth, never its own pointer base. */
+const checkOne = (node: Node, flagBudgets: BudgetOverrides): Report => {
+  const { scanned, read, scope, repo, source, reaches, parent } = node;
+  const linked = resolvePointers(read.items, repo, node.map);
+  const references = new Map<Item, string>();
+  const citations = resolveCitations(scanned.lines, read.items, scope, (item, plan) => {
+    if (plan !== scope.plan) {
+      references.set(item, plan);
+    }
+  });
   const entries = read.items.flatMap((item, index) => {
     const links = linked.links[index];
     return links === undefined ? [] : [{ item, links }];
@@ -75,26 +76,39 @@ export const check = (plan: Plan, repo: Repo, flagBudgets: BudgetOverrides = {})
   const words = countWords(scanned.lines);
   const resolved = resolveBudgets(read.items, flagBudgets);
   const findings = order([
-    ...nameNote(plan.name),
+    ...nameNote(source.name),
+    ...node.findings,
     ...scanned.findings,
     ...read.findings,
-    ...resolveCitations(scanned.lines, read.items),
+    ...citations,
     ...linked.findings,
     ...resolved.findings,
-    ...overBudget(scanned.lines, read.items, words, resolved),
+    ...overBudget(scanned.lines, read.items, words, resolved, node.starter ? 0 : scope.ancestors.length),
   ]);
   const count = (severity: Finding['severity']): number =>
     findings.filter((each) => each.severity === severity).length;
   return {
-    plan: plan.name,
+    plan: scope.plan,
+    ...(parent ? { parent } : {}),
+    ...(scope.part === undefined ? {} : { part: scope.part }),
     intent: !scanned.findings.some((each) => each.code === 'no-intent'),
     sections: countSections(
       scanned.sections.map((section) => section.name),
       entries,
+      reaches.size,
     ),
     words: { count: words, budget: resolved.budgets.words },
     adjustedBudgets: resolved.adjusted,
-    items: entries.map(reportItem),
+    items: entries.map((entry) => {
+      const targets = reaches.get(entry.item);
+      const reached = targets?.length === 1 ? targets[0]?.plan : undefined;
+      const target = references.get(entry.item);
+      return {
+        ...reportItem(entry),
+        ...(reached ? { plan: reached } : {}),
+        ...(target ? { [entry.item.section === 'decisions' ? 'supersededByPlan' : 'resolvedByPlan']: target } : {}),
+      };
+    }),
     findings,
     errors: count('error'),
     warnings: count('warning'),
@@ -102,6 +116,35 @@ export const check = (plan: Plan, repo: Repo, flagBudgets: BudgetOverrides = {})
   };
 };
 
-/** The exit code a report earns: 1 for an error, or for a warning under --strict, else 0. Notes never count. */
-export const exitCode = (report: Report, strict: boolean): number =>
-  report.errors > 0 || (strict && report.warnings > 0) ? 1 : 0;
+/** Check only the plans selected for context, including the ancestors that contribute standing rules. */
+export const contextReports = (source: Plan, repo: Repo, base: string, paths: readonly string[]): Report[] => {
+  const nodes = discover(source, repo, base, paths);
+  findStrays(nodes, base);
+  return nodes.map((node) => checkOne(node, {}));
+};
+
+/** Check each physical plan once, keeping the invocation plan's counts separate from the verdict. */
+export const check = (plan: Plan, repo: Repo, flags: BudgetOverrides = {}, base = ''): Report => {
+  const nodes = discover(plan, repo, base);
+  findStrays(nodes, base);
+  const reports = nodes.map((node) => checkOne(node, flags));
+  const [here, ...parts] = reports;
+  if (!here) {
+    throw new Error('no plan to check');
+  }
+  if (!here.parent && parts.length === 0) {
+    return here;
+  }
+  const total = reports.reduce((sum, report) => ({
+    errors: sum.errors + report.errors,
+    warnings: sum.warnings + report.warnings,
+    notes: sum.notes + report.notes,
+  }), { errors: 0, warnings: 0, notes: 0 });
+  return { ...here, parts, total };
+};
+
+/** Errors, or warnings under --strict, fail the whole checked subtree. */
+export const exitCode = (report: Report, strict: boolean): number => {
+  const { errors, warnings } = report.total ?? report;
+  return errors > 0 || (strict && warnings > 0) ? 1 : 0;
+};

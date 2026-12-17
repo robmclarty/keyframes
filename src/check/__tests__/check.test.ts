@@ -451,9 +451,9 @@ describe('adjusted budgets', () => {
   test.each([
     [
       'parts 8',
-      `"parts" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8`,
+      `"parts" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas, depth; the usual form is - budget: map 8`,
     ],
-    ['8', `"8" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas; the usual form is - budget: map 8`],
+    ['8', `"8" isn't a budget; the budgets are words, item, principles, map, constraints, scenarios, decisions, taste, questions, ideas, depth; the usual form is - budget: map 8`],
     ['map 0', '"map 0" needs a whole number above zero, as in - budget: map 7'],
     ['map 8.5', '"map 8.5" needs a whole number above zero, as in - budget: map 7'],
     ['map -1', '"map -1" needs a whole number above zero, as in - budget: map 7'],
@@ -538,4 +538,13 @@ describe('exitCode', () => {
   ])('%j with --strict %s exits %i', (counts, strict, code) => {
     expect(exitCode({ ...report([]), ...counts }, strict)).toBe(code);
   });
+});
+
+test('a depth budget must be an exact JSON integer', () => {
+  const huge = '9'.repeat(320);
+  expect(readBudgets('depth:' + huge)).toMatchObject({ problem: expect.stringContaining('9007199254740991') });
+  expect(readBudgets('depth:9007199254740991')).toEqual({ budgets: { depth: Number.MAX_SAFE_INTEGER } });
+  const invalid = report([...INTENT, ...declares('D1', 'depth ' + huge)]);
+  expect(invalid.findings.map((f) => f.code)).toContain('bad-budget');
+  expect(invalid.adjustedBudgets).toEqual([]);
 });
