@@ -37,8 +37,8 @@ type Request =
 // The flags each command takes. Help and version are separate: they work anywhere.
 const FLAGS: Readonly<Record<Command, readonly string[]>> = {
   init: [],
-  check: ['--json', '--strict', '--budget'],
-  context: ['--json', '--brief', '--decisions', '--matches'],
+  check: ['--json', '--strict', '--budget', '--isolated'],
+  context: ['--json', '--brief', '--decisions', '--matches', '--isolated'],
   cite: ['--stdin'],
 };
 
@@ -53,9 +53,9 @@ const HELP_FLAGS: ReadonlySet<string> = new Set(['--help', '-h']);
 
 const USAGE = `Usage:
   keyframes init [dir]                        write a starter keyframes.md; refuse if one exists
-  keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
+  keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…] [--isolated]
                                               check a plan and its mapped subtree
-  keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
+  keyframes context [path…] [--brief] [--decisions] [--matches] [--json] [--isolated]
                                               print standing items and Map parts
   keyframes cite <file…>                      check full citations in selected files
   keyframes cite --stdin                      check full citations in standard input
@@ -67,6 +67,8 @@ const HELP = `keyframes starts and checks keyframes.md, the file where a project
 ${USAGE}
 dir is a plan directory, defaulting to the working directory. check follows Map directories
 below it and reads enclosing plans for citations. Pointers are local to each plan.
+For an independent project, check and context accept --isolated to skip parent lookup.
+Mapped parts under the chosen root still apply.
 check and context read each plan's own Decision budgets, as in "- budget: map 8".
 For a single check, --budget=map:8,words:2500 overrides those limits in every checked plan.
 Budgets cover words, item, principles, map, constraints, scenarios, decisions, taste,
@@ -299,7 +301,7 @@ const runCheck = (root: string, flags: ReadonlySet<string>, budgets: BudgetOverr
     io.stderr(`${KEYFRAMES}: ${found.problem}\n`);
     return 2;
   }
-  const project = above(root).project;
+  const project = flags.has('--isolated') ? undefined : above(root).project;
   const report = check(project?.plan ?? found.plan, project?.repo ?? repo, budgets, project?.base);
   io.stdout(flags.has('--json') ? renderJson(report) : renderText(report));
   return exitCode(report, flags.has('--strict'));
@@ -360,7 +362,7 @@ const runContext = (root: string, paths: readonly string[], flags: ReadonlySet<s
     io.stderr(`${KEYFRAMES}: ${found.problem}\n`);
     return 2;
   }
-  const project = above(root).project;
+  const project = flags.has('--isolated') ? undefined : above(root).project;
   const base = project?.base ?? '';
   const physical = paths.map((path) => {
     const read = readPath(path);

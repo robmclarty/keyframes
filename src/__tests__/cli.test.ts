@@ -51,6 +51,7 @@ describe('help', () => {
     expect(stdout).toContain('keyframes cite <file…>');
     expect(stdout).toContain('keyframes cite --stdin');
     expect(stdout).toContain('keyframes --help | --version');
+    expect(stdout).toContain('--isolated to skip parent lookup');
     expect(stdout).toContain('every checked plan');
     expect(stdout).toContain('The default depth budget is 2');
     expect(stdout).toContain('Multi-plan context JSON uses schema version 2');
@@ -76,6 +77,9 @@ describe('usage problems exit 2, say what is wrong, and show the usage', () => {
     ['keyframes check --jsn', 'unknown flag "--jsn"'],
     ['keyframes init --json', "init doesn't take --json"],
     ['keyframes check a b', 'check takes one directory, not 2'],
+    ['keyframes check --isolated=false', '--isolated takes no value'],
+    ['keyframes context --isolated=yes', '--isolated takes no value'],
+    ['keyframes init --isolated', "init doesn't take --isolated"],
     ['keyframes context --brief --json', 'context takes either --brief or --json'],
     ['keyframes context --brief=yes', '--brief takes no value'],
     ['keyframes context --matches=yes', '--matches takes no value'],

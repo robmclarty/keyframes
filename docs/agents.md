@@ -139,6 +139,11 @@ editing. A matching slug alone can't establish a move.
 
 ## For harness authors
 
+When an independent checkout sits under a directory in another project's Map,
+pass `--isolated` to both `check` and `context` at the checkout root. Neither command
+looks for plans above that directory. For parts of one project, keep the default so
+their enclosing instructions and citations still apply.
+
 `keyframes check --json` keeps [report version 1](../schema/report.schema.json).
 The top-level items, findings and counts describe the invocation plan. In a scoped
 run, iterate that plan and the flat `parts` array for the checked subtree. Use

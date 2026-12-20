@@ -375,8 +375,8 @@ The format is built for a file that many people edit over a long time.
 
 ```text
 keyframes init [dir]                        write a starter keyframes.md; refuse if one exists
-keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
-keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
+keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…] [--isolated]
+keyframes context [path…] [--brief] [--decisions] [--matches] [--json] [--isolated]
 keyframes cite <file…>                      check full citations in selected files
 keyframes cite --stdin                      check full citations in standard input
 keyframes --help | --version
@@ -386,12 +386,19 @@ keyframes --help | --version
 `context` and `cite` always start in the working directory and take paths relative to it.
 All three read commands require a plan in the invocation directory.
 
-Inspect physical parents through the filesystem root for Map connections. A directory
+By default, inspect physical parents through the filesystem root for Map connections. A directory
 joins the chain only when its plan reaches the current one. Skip unrelated candidates
 and those that cannot be read to establish a connection. Without a proven connection,
 a plan stands alone. Required plan reads still fail on missing files, competing
 spellings, non-files, invalid UTF-8 or unreadable contents. No ignore file, repository
 marker or tool configuration determines scope.
+
+For an independent project nested inside another checkout, pass `--isolated` to
+`check` and `context` at the project's own root. Skip the search for parent plans
+and start at depth zero in the directory being checked or the working directory
+for `context`. All mapped descendants, local citations and path selection keep
+their usual rules. A citation requiring an outside plan can no longer resolve.
+Use the default for a part that belongs to an enclosing project.
 
 An unexpected error in any command prints one line, `keyframes: <message>`, and exits 2, *because*
 1 means the command found problems, and 2 already means no verdict was reached.
@@ -659,7 +666,7 @@ builds an agent's context asks keyframes for them rather than parsing the report
 sections itself.
 
 ```text
-keyframes context [path…] [--brief] [--decisions] [--matches] [--json]
+keyframes context [path…] [--brief] [--decisions] [--matches] [--json] [--isolated]
 ```
 
 - **Selection.** With no paths, select only the chain from the project root to

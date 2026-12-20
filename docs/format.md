@@ -535,13 +535,15 @@ keyframes.md:5  note     alternate-form  an item without bold reads fine; the us
 ## Checking the plan
 
 ```text
-keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…]
+keyframes check [dir] [--json] [--strict] [--budget=<name>:<n>,…] [--isolated]
 ```
 
 `dir` defaults to the current directory and must hold a plan. At the root, `check` checks
 every reached plan. Use `keyframes check src/sync` to check just that plan and the
 reached plans beneath it. Enclosing plans and named siblings can supply citation targets
 without adding their findings. A plan with no Map connection above it stands alone.
+For an independent nested checkout, `check --isolated` and `context --isolated`
+skip parent lookup and still follow the project's own Map.
 The checker writes nothing, runs nothing and opens no network connection.
 
 | Exit code | Means |

@@ -75,6 +75,49 @@ test('stdin and selected files share the invocation scope, including nested and 
   expect(runBin(bin, copy, 'cite', 'packages/sync/queue/send.test.ts')).toMatchObject(clean);
 });
 
+test('isolated commands keep mapped descendants but skip a connected parent', () => {
+  const root = join(bin, 'nested');
+  const child = join(root, 'library');
+  mkdirSync(join(child, 'parser'), { recursive: true });
+  writeFileSync(join(root, 'keyframes.md'), [
+    '## Intent', 'Outer.', '## Map', '- **M1 (library)**: Library.', '  - paths: library/',
+    '## Constraints', '- **C1 (outer)**: Outer rule.',
+  ].join('\n'));
+  writeFileSync(join(child, 'keyframes.md'), [
+    '## Intent', 'Independent.', '## Map', '- **M1 (parser)**: Parser.', '  - paths: parser/',
+    '## Constraints', '- **C1 (inner)**: Inner rule.',
+  ].join('\n'));
+  writeFileSync(join(child, 'parser/keyframes.md'), '## Intent\nApply [C1 (inner)].\n## Constraints\n- **C1 (parse)**: Parse.');
+  const check = () => runBin(bin, root, 'check', 'library', '--isolated', '--json', '--strict');
+  const context = () => runBin(bin, child, 'context', '--isolated', '--json', 'parser/');
+  const report = check();
+  const selected = context();
+  expect(report.status).toBe(0);
+  expect(selected.status).toBe(0);
+  expect(JSON.parse(report.stdout)).toMatchObject({ parts: [{ plan: 'parser/keyframes.md', part: 'parser' }] });
+  expect(JSON.parse(report.stdout)).not.toHaveProperty('parent');
+  expect(JSON.parse(selected.stdout)).toMatchObject({
+    schema_version: 2,
+    scopes: [
+      { plan: 'keyframes.md', items: [{ slug: 'inner' }] },
+      { plan: 'parser/keyframes.md', items: [{ slug: 'parse' }] },
+    ],
+  });
+  expect(runBin(bin, child, 'context').stdout).toContain('Outer rule.');
+  writeFileSync(join(root, 'keyframes.md'), '## Intent\nIndependent parent.');
+  expect(check().stdout).toBe(report.stdout);
+  expect(context().stdout).toBe(selected.stdout);
+});
+
+test('isolated lookup cannot borrow a citation target from above', () => {
+  const child = join(copy, 'packages/sync');
+  expect(runBin(bin, child, 'check', '--strict').status).toBe(0);
+  expect(runBin(bin, child, 'check', '--isolated')).toMatchObject({
+    status: 1, stdout: expect.stringContaining('broken-citation'),
+  });
+  expect(runBin(bin, child, 'cite', '--isolated', '--stdin').status).toBe(2);
+});
+
 test('a broken sibling affects only commands needing it, and fails atomically', () => {
   const root = join(bin, 'isolated');
   for (const name of ['good', 'bad']) {

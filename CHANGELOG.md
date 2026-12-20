@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `check --isolated` and `context --isolated` let an independent checkout start at its own root even inside another project's Map. They skip parent lookup and keep the checkout's mapped parts. Default behaviour is unchanged.
+
 ## v0.5.0 — 2026-12-16
 
 Projects can grow beyond one `keyframes.md`. Keep shared intent at the root, put a part's plan beside its code and name its directory in the Map. The part adds to the plans above it and inherits their standing instructions.
