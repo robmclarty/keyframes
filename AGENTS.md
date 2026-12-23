@@ -22,7 +22,8 @@ the plans above it and overrides none.
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
   that line to match, and say that you did.
-- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root.
+- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root,
+  or `pnpm dlx @robmclarty/keyframes check` in a pnpm project.
 
 In this repo, `pnpm check` runs it as its `keyframes` check, on the code in this tree rather than
 the published package.

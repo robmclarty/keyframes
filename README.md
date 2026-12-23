@@ -42,6 +42,27 @@ items cite, as in `[C3 (one-writer)]`:
   - held-by: file:test/writes.test.ts#"only the sync worker writes"
 ```
 
+## Install
+
+You need Node 24 or later. To try keyframes without installing it, run
+`npx @robmclarty/keyframes --help`, or `pnpm dlx @robmclarty/keyframes --help` in a pnpm project.
+Recent versions of `pnpm init` create projects where `npx` stops with `EBADDEVENGINES`.
+
+To install it, add an exact dev dependency, so that everyone and CI run the same version. Then
+start your plan:
+
+```sh
+# npm
+npm install --save-dev --save-exact @robmclarty/keyframes
+npx @robmclarty/keyframes init
+
+# pnpm
+pnpm add --save-dev --save-exact @robmclarty/keyframes
+pnpm exec keyframes init
+```
+
+The rest of this page writes `keyframes` for short.
+
 ## How it works
 
 - **People own it.** Start with `keyframes init`. An agent can propose edits and a person
@@ -82,6 +103,9 @@ The worker's plan can cite the root's `[C3 (one-writer)]`. The root can cite the
 
 Run `keyframes check src/sync` to check that subtree and `keyframes check` from the root
 to check the whole project. Use `keyframes context src/sync/worker.ts` to read both scopes.
+This needs v0.5.0 or later. Earlier versions read only the root plan, so the root check passes
+even when a part's plan is broken. `keyframes --version` says which you have.
+
 See the [worked split](docs/getting-started.md#when-it-outgrows-one-file) and
 [JSON migration guidance](docs/agents.md#for-harness-authors).
 

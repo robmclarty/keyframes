@@ -1,7 +1,8 @@
 /**
  * What `init` prints for a person to paste into the file their agents already read, such as
  * `AGENTS.md`. It's the same in every repo and names no agent or harness, and its check runs
- * through `npx`, so it works where keyframes isn't installed.
+ * through `npx`, so it works where keyframes isn't installed. It gives a pnpm form too, because
+ * `npx` refuses to run where `package.json` names pnpm under `devEngines`.
  */
 export const SNIPPET = `## Keyframes
 
@@ -23,5 +24,6 @@ the plans above it and overrides none.
   and propose the change.
 - The one exception: when you move or rename what a \`held-by:\` or \`paths:\` line points at, update
   that line to match, and say that you did.
-- After changing anything a plan points at, run \`npx @robmclarty/keyframes check\` from the root.
+- After changing anything a plan points at, run \`npx @robmclarty/keyframes check\` from the root,
+  or \`pnpm dlx @robmclarty/keyframes check\` in a pnpm project.
 `;

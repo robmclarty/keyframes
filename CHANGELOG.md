@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `check --isolated` and `context --isolated` let an independent checkout start at its own root even inside another project's Map. They skip parent lookup and keep the checkout's mapped parts. Default behaviour is unchanged.
+- The agent snippet adds a pnpm form of its check, `pnpm dlx @robmclarty/keyframes check`. Recent versions of `pnpm init` name pnpm under `devEngines` in `package.json`, which makes `npx` stop with `EBADDEVENGINES`. If you pasted the snippet into a pnpm repo, copy its new last line from `docs/agents.md`.
 
 ## v0.5.0 — 2026-12-16
 

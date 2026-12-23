@@ -24,12 +24,15 @@ the plans above it and overrides none.
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
   that line to match, and say that you did.
-- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root.
+- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root,
+  or `pnpm dlx @robmclarty/keyframes check` in a pnpm project.
 ```
 
 The snippet is guidance, and an agent can ignore it. It names no agent or harness, so it works with
-any agent that reads instructions from a file. It runs the check with `npx`, which fetches
-keyframes when the repo doesn't install it, so the check needs only Node 24 or later.
+any agent that reads instructions from a file. It runs the check with `npx` or `pnpm dlx`, which
+fetch keyframes when the repo doesn't install it, so the check needs only Node 24 or later.
+`pnpm dlx` ignores the version a repo pins. If yours [pins one](getting-started.md#before-you-start)
+with pnpm, change that command to `pnpm exec keyframes check`.
 
 ## Where it goes
 
@@ -66,8 +69,8 @@ With several agents in one repo, paste it once into `AGENTS.md`, and point the o
 - **Leave intent to people.** An agent proposes a change when the plan looks wrong
   or incomplete, and a person decides. When an agent moves a target, it updates the
   affected `paths:` and `held-by:` lines in any plan and reports that edit.
-- **Run `npx @robmclarty/keyframes check`** after changing anything the plan points at, such as a
-  test that holds a constraint.
+- **Run `npx @robmclarty/keyframes check`**, or its pnpm form, after changing anything the plan
+  points at, such as a test that holds a constraint.
 
 ## At session start
 

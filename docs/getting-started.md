@@ -46,13 +46,33 @@ You need Node 24 or later. There's nothing to install, since `npx` fetches keyfr
 npx @robmclarty/keyframes --help
 ```
 
-The rest of this page writes `keyframes` for short. If you haven't installed it, type
-`npx @robmclarty/keyframes` in its place. To pin the version a repo uses, so that everyone and CI
-get the same answer from the same files, add `@robmclarty/keyframes` as an exact dev dependency and
-commit your lockfile. For the hook and gate examples below, pick a build whose `--help`
+In a pnpm project, run `pnpm dlx @robmclarty/keyframes --help` instead. Recent versions of
+`pnpm init` add a `devEngines` entry to `package.json` that makes `npx` stop with
+`EBADDEVENGINES`.
+
+To pin the version a repo uses, so that everyone and CI get the same answer from the same files,
+add keyframes as an exact dev dependency and commit your lockfile:
+
+```sh
+npm install --save-dev --save-exact @robmclarty/keyframes   # npm
+pnpm add --save-dev --save-exact @robmclarty/keyframes      # pnpm
+```
+
+The rest of this page writes `keyframes` for short. Type the form that fits your repo in its place:
+
+| Repo | Not installed | Installed |
+| --- | --- | --- |
+| npm, or no `package.json` | `npx @robmclarty/keyframes` | `npx @robmclarty/keyframes` |
+| pnpm | `pnpm dlx @robmclarty/keyframes` | `pnpm exec keyframes` |
+
+For the hook and gate examples below, pick a build whose `--help`
 lists `cite` and `context --brief`. Check your local installation from the repo root with
 `node ./node_modules/@robmclarty/keyframes/bin/keyframes.js --help`.
-The scoped examples require v0.5.0 or later.
+
+The scoped examples require v0.5.0 or later. Earlier versions read only the root plan, so the root
+check passes even when a part's plan is broken. `keyframes --version` says which you have. Current
+versions of pnpm skip releases less than a day old by default, so just after a release they can
+pick the one before.
 
 ## Start the file
 
@@ -353,7 +373,7 @@ can tell you when it has lost track of the repo.
   ```
 
   Pin the version there, as [Before you start](#before-you-start) says, so CI and your machine
-  give the same answer.
+  give the same answer. Where pnpm pins it, run `pnpm exec keyframes check --strict`.
 
 ### Check citations outside the plan
 

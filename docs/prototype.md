@@ -881,7 +881,8 @@ use `[C<n> (slug)]` and `[sync/C<n> (slug)]` so the external checker skips them.
 
 An agent proposes changes to intent for a person to approve. It can mend `held-by:`
 and `paths:` lines when moving their targets and reports that edit. After changing
-a target, run `npx @robmclarty/keyframes check` at the project root.
+a target, run `npx @robmclarty/keyframes check` at the project root, or
+`pnpm dlx @robmclarty/keyframes check` in a pnpm project, where `npx` can refuse to run.
 
 This part is guidance, and an agent can ignore it. H3 measures how much it doesn't.
 
@@ -1095,7 +1096,8 @@ the plans above it and overrides none.
   and propose the change.
 - The one exception: when you move or rename what a `held-by:` or `paths:` line points at, update
   that line to match, and say that you did.
-- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root.
+- After changing anything a plan points at, run `npx @robmclarty/keyframes check` from the root,
+  or `pnpm dlx @robmclarty/keyframes check` in a pnpm project.
 ```
 
 ## Appendix C: this repo's plan, a draft
